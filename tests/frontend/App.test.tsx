@@ -1,0 +1,127 @@
+import { render, screen, cleanup } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, expect, test, vi } from 'vitest';
+import { DoryProvider } from '@getdory/app-ui';
+import Results from '../../frontend/src/Results';
+import App from '../../frontend/src/App';
+
+const { invoke, scan, saveResults } = vi.hoisted(() => ({ invoke: vi.fn(), scan: vi.fn(), saveResults: vi.fn() }));
+vi.mock('@getdory/app-sdk', () => ({
+    createDoryApp: async () => ({
+        app: {
+            ready: async () => {},
+            getContext: async () => ({
+                locale: 'en',
+                canSaveResults: true,
+                viewId: 'home',
+                methods: ['listSnapshots', 'collect', 'checkEnvironment', 'browserSession', 'collectWithBrowser'],
+                capabilities: ['data.scan'],
+            }),
+            onThemeChange() {},
+            dispose() {},
+        },
+        storage: { get: async () => ({}) },
+        driver: { invoke },
+        workspace: { saveResults },
+        data: { scan },
+    }),
+}));
+afterEach(() => {
+    cleanup();
+    vi.resetAllMocks();
+});
+test('CLI absence does not block history, collection errors are translated', async () => {
+    invoke.mockImplementation(async (method: string) =>
+        method === 'listSnapshots'
+            ? { ok: true, data: { items: [], skipped: 0 } }
+            : { ok: false, error: method === 'collect' ? 'login' : 'missing' },
+    );
+    const user = userEvent.setup();
+    render(
+        <DoryProvider>
+            <App />
+        </DoryProvider>,
+    );
+    expect(await screen.findByText('Reinstall OpenCLI Studio to restore the bundled CLI.')).toBeTruthy();
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Browser' }), 'chrome');
+    await user.click(screen.getByRole('button', { name: 'Popular videos' }));
+    await user.click(screen.getByRole('button', { name: 'Collect' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('Sign in');
+    expect(screen.getByRole('button', { name: /History/ })).toBeTruthy();
+});
+test('cancelling an active request aborts the SDK call', async () => {
+    invoke.mockImplementation((method: string, _args: unknown, { signal }: { signal: AbortSignal }) =>
+        method === 'collect'
+            ? new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)))
+            : Promise.resolve({ ok: true, data: { items: [], skipped: 0 } }),
+    );
+    const user = userEvent.setup();
+    render(
+        <DoryProvider>
+            <App />
+        </DoryProvider>,
+    );
+    await user.click(await screen.findByRole('button', { name: 'Collect' }));
+    await user.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('Cancelled');
+});
+
+test('save passes only the requested rows and visible columns in sorted order', async () => {
+    const user = userEvent.setup();
+    const item = {
+        id: 'test',
+        createdAt: '2026-01-01',
+        request: { operation: 'hackernews-top' as const, limit: 20 },
+        count: 12,
+        columns: ['title', 'score'],
+    };
+    const rows = Array.from({ length: 12 }, (_, score) => ({ score, title: score === 0 ? 'other' : 'story', hidden: 'ignored' }));
+    scan.mockResolvedValue({ rows, total: rows.length });
+    render(
+        <DoryProvider>
+            <Results item={item} />
+        </DoryProvider>,
+    );
+    await user.type(await screen.findByLabelText('Filter all columns'), 'story');
+    await user.click(screen.getByRole('button', { name: 'score' }));
+    const save = screen.getByRole('button', { name: 'Save to…' });
+    await user.click(save);
+    const expected = rows.map(({ title, score }) => ({ title, score }));
+    expect(saveResults).toHaveBeenCalledWith({ name: 'hackernews_top', columns: item.columns, rows: expected.slice(1) });
+    await user.selectOptions(screen.getByRole('combobox', { name: 'rows' }), 'all');
+    await user.click(save);
+    expect(saveResults).toHaveBeenLastCalledWith({ name: 'hackernews_top', columns: item.columns, rows: expected });
+});
+
+test('uses Dory by default, prompts for login, requires confirmation to clear and only uses Chrome on request', async () => {
+    const user = userEvent.setup();
+    invoke.mockImplementation(async (method: string) => {
+        if (method === 'listSnapshots') return { ok: true, data: { items: [], skipped: 0 } };
+        if (method === 'browserSession') return { ok: true, data: { available: true } };
+        if (method === 'checkEnvironment') return { ok: true, data: { version: '2.1.0', bridge: false } };
+        return { ok: false, error: 'login' };
+    });
+    render(
+        <DoryProvider>
+            <App />
+        </DoryProvider>,
+    );
+    const button = (name: string) => screen.getByRole('button', { name });
+    await screen.findByText('Built-in browser ready');
+    await user.click(button('Trending'));
+    await user.click(button('Collect'));
+    await screen.findByText(/Finish signing in/);
+    expect(invoke).toHaveBeenCalledWith('collectWithBrowser', expect.objectContaining({ site: 'zhihu' }), expect.anything());
+    expect(invoke).toHaveBeenCalledWith('browserSession', { action: 'login', site: 'zhihu' }, expect.anything());
+    expect(invoke.mock.calls.some(([m]) => m === 'collect')).toBe(false);
+    await user.click(button('Clear sign-in'));
+    expect(invoke.mock.calls.some(([, args]) => args.action === 'clear')).toBe(false);
+    await user.click(button('Clear sign-in'));
+    await screen.findByText('Site data cleared');
+    expect(invoke).toHaveBeenCalledWith('browserSession', { action: 'clear', site: 'zhihu' }, expect.anything());
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Browser' }), 'chrome');
+    expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
+    await user.click(button('Collect'));
+    expect(invoke).toHaveBeenCalledWith('collect', expect.objectContaining({ mode: 'chrome' }), expect.anything());
+    await screen.findByText(/Sign in on the site in Chrome/);
+});

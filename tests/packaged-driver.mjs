@@ -1,0 +1,51 @@
+// Smoke-test our own CI build without a global CLI, browser profile or live site.
+import assert from 'node:assert/strict';
+import childProcess from 'node:child_process';
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import manifest from '../dory.manifest.json' with { type: 'json' };
+
+const root = await mkdtemp(join(tmpdir(), 'opencli-package-'));
+try {
+    const archive = `dist/${manifest.id}-${manifest.version}-darwin-${process.arch}.doryapp`;
+    childProcess.execFileSync('tar', ['-xf', archive, '-C', root]);
+    const preload = join(root, 'fixture.mjs');
+    await writeFile(
+        preload,
+        `
+        process.versions.electron ??= 'test';
+        globalThis.fetch = async uri => {
+            if (String(uri).includes('/topstories')) return Response.json([10]);
+            if (String(uri).includes('/item/10')) return Response.json({ id: 10, title: 'Fixture', score: 1, by: 'reader', descendants: 2 });
+            throw new Error('Network disabled');
+        };
+    `,
+    );
+    process.versions.electron ??= 'test';
+    const spawn = childProcess.spawn;
+    childProcess.spawn = (file, args, options) => {
+        assert.equal(file, process.execPath);
+        assert.equal(options.env.ELECTRON_RUN_AS_NODE, '1');
+        return spawn(file, ['--import', preload, ...args], {
+            ...options,
+            env: { ...options.env, HOME: root, PATH: '', OPENCLI_CONFIG_DIR: join(root, 'config') },
+        });
+    };
+    const { open } = createRequire(import.meta.url)(join(root, manifest.driver.entry));
+    const directory = join(root, 'snapshots');
+    await mkdir(directory);
+    const signal = new AbortController().signal;
+    const connection = await open({ directory }, signal);
+    try {
+        const reply = await connection.invoke({ method: 'collect', args: { operation: 'hackernews-top', limit: 1 } }, signal);
+        assert.equal(reply.ok, true, reply.error);
+        const result = await connection.scan({ table: reply.data.id, offset: 0, limit: 1 }, signal);
+        assert.equal(result.rows[0].title, 'Fixture');
+    } finally {
+        await connection.close();
+    }
+} finally {
+    await rm(root, { recursive: true, force: true });
+}

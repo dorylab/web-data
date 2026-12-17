@@ -1,0 +1,68 @@
+{
+    "schemaVersion": 2,
+    "apiVersion": 1,
+    "id": "local.opencli-studio",
+    "name": "OpenCLI Studio",
+    "version": "0.3.0",
+    "publisher": "local",
+    "type": "datasource",
+    "driver": {
+        "id": "local-opencli-studio",
+        "name": "OpenCLI Studio",
+        "entry": "driver/index.cjs",
+        "fields": [
+            {
+                "key": "directory",
+                "kind": "directory",
+                "required": true
+            }
+        ],
+        "capabilities": [
+            "catalog.list",
+            "schema.read",
+            "data.scan"
+        ],
+        "methods": [
+            "checkEnvironment",
+            "collect",
+            "listSnapshots",
+            "exportSnapshot",
+            "browserSession",
+            "collectWithBrowser"
+        ]
+    },
+    "ui": {
+        "root": "frontend/out",
+        "entry": "/"
+    },
+    "workspace": {
+        "mode": "composed",
+        "defaultView": "home",
+        "views": [
+            {
+                "id": "home",
+                "title": "Collect",
+                "titleI18n": {
+                    "zh": "采集工作台",
+                    "ja": "収集",
+                    "es": "Recopilar"
+                },
+                "path": "/"
+            },
+            {
+                "id": "history",
+                "path": "/history/",
+                "title": "History",
+                "titleI18n": {
+                    "zh": "采集历史",
+                    "es": "Historial",
+                    "ja": "収集履歴"
+                }
+            },
+            {
+                "id": "explorer",
+                "builtin": "dory.explorer"
+            }
+        ]
+    }
+}

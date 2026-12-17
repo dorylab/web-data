@@ -1,0 +1,430 @@
+body {
+    margin: 0;
+}
+.dory-root {
+    --line: var(--border, color-mix(in srgb, CanvasText 14%, transparent));
+    --secondary-text: var(--muted-foreground, color-mix(in srgb, CanvasText 68%, transparent));
+    --subtle: var(--muted, color-mix(in srgb, CanvasText 5%, Canvas));
+    --curve: var(--radius, 6px);
+}
+.studio {
+    display: grid;
+    grid-template-columns: 205px minmax(0, 1fr);
+    height: 100dvh;
+    font-variant-numeric: tabular-nums;
+}
+.studio svg {
+    width: 16px;
+    height: 16px;
+    flex: none;
+    stroke-width: 1.8;
+}
+.studio button:not(.dory-button) {
+    font: inherit;
+    color: inherit;
+    background: none;
+    cursor: pointer;
+    border: 0;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+.studio button:focus-visible {
+    outline: 2px solid var(--ring, Highlight);
+    outline-offset: 2px;
+}
+.studio button:disabled {
+    cursor: default;
+}
+.studio aside {
+    background: color-mix(in srgb, var(--subtle) 55%, var(--background, Canvas));
+    border-right: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+}
+.brand,
+.studio header,
+.entry,
+.environment > div,
+.source,
+.summary,
+.tools,
+.export,
+.progress,
+.studio footer,
+.studio h1 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.brand,
+.studio header {
+    padding: 0 22px;
+    min-height: 62px;
+    border-bottom: 1px solid var(--line);
+}
+.brand {
+    font-size: 15px;
+    font-weight: 630;
+    letter-spacing: -0.035em;
+}
+.brand svg {
+    width: 22px;
+    height: 22px;
+}
+.studio nav {
+    padding: 2px 12px;
+}
+.studio h2,
+.studio h1 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+}
+.studio nav h2 {
+    font-size: 12px;
+    color: var(--secondary-text);
+    margin: 22px 10px 6px;
+    letter-spacing: 0.015em;
+}
+.studio nav .item {
+    width: 100%;
+    padding: 8px 10px;
+    gap: 10px;
+    border-radius: var(--curve);
+    font-size: 13px;
+}
+.studio nav .item:hover,
+.studio nav .item[aria-pressed='true'] {
+    background: var(--accent, color-mix(in srgb, CanvasText 9%, transparent));
+}
+.studio nav .item[aria-pressed='true'] {
+    font-weight: 600;
+    color: var(--accent-foreground, CanvasText);
+}
+.studio nav .history {
+    margin-top: 24px;
+}
+.history span {
+    margin-left: auto;
+    color: var(--secondary-text);
+    font-size: 12px;
+}
+.environment {
+    margin-top: auto;
+    padding: 16px 20px;
+    border-top: 1px solid var(--line);
+    font-size: 13px;
+    font-weight: 550;
+}
+.browser-mode {
+    display: grid;
+    gap: 6px;
+    margin-bottom: 14px;
+}
+.session {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 14px 22px 0;
+    font-size: 13px;
+}
+.environment small {
+    display: block;
+    font-size: 12px;
+    font-weight: 400;
+    margin-top: 3px;
+}
+.environment > div,
+.studio header,
+.tools {
+    justify-content: space-between;
+}
+.environment svg,
+.summary svg,
+.studio th svg {
+    width: 14px;
+    height: 14px;
+}
+.studio article {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+}
+.studio header {
+    flex-wrap: wrap;
+}
+.studio h1 {
+    font-size: 17px;
+    letter-spacing: -0.02em;
+}
+.studio h1 svg,
+.source,
+.summary button,
+.studio footer,
+.entry > span,
+.details,
+.studio small,
+.progress {
+    color: var(--secondary-text);
+}
+.source,
+.summary button,
+.details,
+.studio footer,
+.progress {
+    font-size: 12px;
+}
+.source {
+    gap: 6px;
+}
+.studio form,
+.studio fieldset {
+    display: flex;
+    align-items: end;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+.studio form {
+    padding: 18px 22px 20px;
+    border-bottom: 1px solid var(--line);
+}
+.studio fieldset {
+    border: 0;
+    min-width: 0;
+    padding: 0;
+    margin: 0;
+}
+.studio fieldset label {
+    display: grid;
+    gap: 6px;
+    font-weight: 500;
+    font-size: 13px;
+}
+.studio .dory-input,
+.studio .dory-button {
+    min-height: 34px;
+    font-size: 13px;
+}
+.studio .dory-input {
+    font-weight: 400;
+    padding: 6px 10px;
+    max-width: 100%;
+}
+.studio input[type='number'] {
+    width: 96px;
+}
+.query {
+    width: 200px;
+    max-width: 100%;
+}
+.output,
+.archive {
+    padding: 20px 22px;
+    min-height: 0;
+}
+.output {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    flex: 1;
+}
+.summary,
+.tools,
+.export {
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.summary {
+    font-size: 12px;
+    gap: 12px;
+}
+.studio .summary button {
+    margin-left: auto;
+    color: var(--secondary-text);
+}
+.summary button:hover {
+    text-decoration: underline;
+}
+.details {
+    overflow-wrap: anywhere;
+}
+.filter {
+    display: flex;
+    align-items: center;
+    position: relative;
+    flex: 1;
+    max-width: 285px;
+    min-width: min(200px, 100%);
+}
+.filter svg {
+    position: absolute;
+    left: 10px;
+    color: var(--secondary-text);
+}
+.filter .dory-input {
+    padding-left: 32px;
+    width: 100%;
+}
+.saved {
+    overflow-wrap: anywhere;
+}
+.studio .dory-table {
+    border-color: var(--line);
+    min-height: 92px;
+}
+.studio .dory-table th,
+.studio .dory-table td {
+    padding: 8px 13px;
+    max-width: 17rem;
+}
+.studio .dory-table th {
+    background: var(--subtle);
+    color: var(--secondary-text);
+}
+.studio th svg {
+    opacity: 0.55;
+}
+.studio th[aria-sort]:not([aria-sort='none']) svg {
+    opacity: 1;
+}
+.studio .dory-table td[data-field='title'] {
+    max-width: 30rem;
+    font-weight: 500;
+}
+.studio .dory-table td[data-field='rank'] {
+    color: var(--secondary-text);
+}
+.studio footer {
+    gap: 6px;
+}
+.studio footer span:first-child {
+    margin-right: auto;
+}
+.studio footer .dory-button {
+    min-height: 28px;
+    padding: 4px 6px;
+}
+.studio .dory-status {
+    margin: auto;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    min-height: 160px;
+}
+.studio .dory-status svg {
+    width: 28px;
+    height: 28px;
+}
+.entry {
+    padding: 14px 0;
+    gap: 14px;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--line);
+}
+.entry > div {
+    display: grid;
+    gap: 4px;
+    flex: 1;
+    min-width: 150px;
+}
+.entry strong {
+    font-weight: 550;
+}
+.entry > span {
+    font-size: 13px;
+}
+.dory-root [role='alert'],
+.progress {
+    padding: 10px 22px;
+    background: var(--subtle);
+    font-size: 13px;
+}
+.dory-root [role='alert'] {
+    color: var(--destructive, CanvasText);
+}
+@media (prefers-reduced-motion: no-preference) {
+    .spin {
+        animation: rotate 1.5s linear infinite;
+    }
+    @keyframes rotate {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+}
+@media (max-width: 780px) {
+    .studio {
+        display: flex;
+        flex-direction: column;
+        overflow: auto;
+    }
+    .studio aside,
+    .studio article {
+        overflow: visible;
+    }
+    .studio aside {
+        border: 0;
+        border-bottom: 1px solid var(--line);
+    }
+    .brand {
+        min-height: 44px;
+        padding-left: 14px;
+        border: 0;
+    }
+    .studio nav {
+        display: flex;
+        align-items: end;
+        gap: 6px;
+        overflow: auto;
+        padding: 0 8px 8px;
+    }
+    .studio nav section {
+        white-space: nowrap;
+    }
+    .studio nav .item {
+        width: auto;
+        white-space: nowrap;
+    }
+    .studio nav h2 {
+        margin-top: 0;
+    }
+    .studio nav .history {
+        margin: 0;
+    }
+    .browser-mode {
+        display: flex;
+        align-items: center;
+        margin: 0;
+    }
+    .environment {
+        flex-wrap: wrap;
+        padding: 6px 14px;
+        display: flex;
+        gap: 10px;
+        align-items: center;
+    }
+    .environment small {
+        margin: 0;
+    }
+    .studio header {
+        min-height: 50px;
+    }
+    .studio header,
+    .studio form,
+    .archive,
+    .output {
+        padding: 12px 14px;
+    }
+    .output,
+    .archive {
+        min-height: auto;
+    }
+    .studio .dory-table {
+        max-height: 60dvh;
+    }
+}

@@ -1,0 +1,12 @@
+node_modules/
+.dory/
+frontend/out/
+dist/
+*.tsbuildinfo
+*.pem
+.env*
+.DS_Store
+playwright-report/
+test-results/
+coverage/
+fixtures/data/opencli-studio/

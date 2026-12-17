@@ -1,0 +1,9 @@
+{
+    "name": "opencli-studio-driver",
+    "version": "0.3.0",
+    "private": true,
+    "type": "module",
+    "dependencies": {
+        "@jackwener/opencli": "2.1.0"
+    }
+}
