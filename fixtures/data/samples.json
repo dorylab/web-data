@@ -279,5 +279,154 @@
             "score": 22000,
             "url": "https://example.org/users/10"
         }
+    ],
+    "github-trending-repos": [
+        {
+            "rank": 1,
+            "repo": "example/column-lake",
+            "description": "Columnar data tools",
+            "language": "Rust",
+            "stars": 1280,
+            "forks": 54,
+            "starsSince": 37,
+            "url": "https://example.org/github-trending-repos/1"
+        },
+        {
+            "rank": 2,
+            "repo": "labs/graph-view",
+            "description": "A graph explorer",
+            "language": "Python",
+            "stars": 2364,
+            "forks": 72,
+            "starsSince": 24,
+            "url": "https://example.org/github-trending-repos/2"
+        }
+    ],
+    "producthunt-today": [
+        {
+            "rank": 1,
+            "name": "Map Notes",
+            "tagline": "Annotate your maps",
+            "author": "studio",
+            "url": "https://example.org/producthunt-today/1"
+        }
+    ],
+    "hf-top": [
+        {
+            "rank": 1,
+            "id": "2601.00001",
+            "title": "A small language model for tables",
+            "upvotes": 79,
+            "authors": "Research Lab"
+        }
+    ],
+    "hf-models": [
+        {
+            "rank": 1,
+            "id": "example/table-model",
+            "author": "example",
+            "pipelineTag": "text-generation",
+            "downloads": 3856,
+            "likes": 95,
+            "tags": "tables, sql",
+            "lastModified": "2026-01-02",
+            "url": "https://example.org/hf-models/1"
+        }
+    ],
+    "hf-datasets": [
+        {
+            "rank": 1,
+            "id": "example/city-maps",
+            "author": "example",
+            "downloads": 1375,
+            "likes": 42,
+            "tags": "geo, maps",
+            "lastModified": "2026-03-20",
+            "url": "https://example.org/hf-datasets/1"
+        }
+    ],
+    "arxiv-recent": [
+        {
+            "id": "2602.00002",
+            "title": "Planning database queries",
+            "authors": "Data Systems Lab",
+            "published": "2026-02-01",
+            "primary_category": "cs.AI",
+            "url": "https://example.org/arxiv-recent/1"
+        }
+    ],
+    "arxiv-search": [
+        {
+            "id": "2602.00003",
+            "title": "Attention over tables",
+            "authors": "Table Lab",
+            "published": "2026-02-02",
+            "primary_category": "cs.LG",
+            "url": "https://example.org/arxiv-search/1"
+        }
+    ],
+    "stackoverflow-hot": [
+        {
+            "rank": 1,
+            "id": 1101,
+            "title": "How do I index a timestamp?",
+            "score": 12,
+            "answers": 3,
+            "views": 320,
+            "is_answered": true,
+            "tags": "sql",
+            "author": "developer",
+            "creation_date": 1720000000,
+            "url": "https://example.org/stackoverflow-hot/1"
+        }
+    ],
+    "stackoverflow-search": [
+        {
+            "rank": 1,
+            "id": 1102,
+            "title": "Grouping rows by month in SQL",
+            "score": 6,
+            "answers": 2,
+            "views": 90,
+            "is_answered": true,
+            "tags": "sql, date",
+            "author": "analyst",
+            "creation_date": 1720100000,
+            "url": "https://example.org/stackoverflow-search/1"
+        }
+    ],
+    "juejin-hot": [
+        {
+            "rank": 1,
+            "article_id": "1201",
+            "title": "如何优化聚合查询",
+            "brief": "从执行计划开始",
+            "views": 260,
+            "likes": 44,
+            "comments": 7,
+            "hot_rank": 1,
+            "author": "示例作者",
+            "url": "https://example.org/juejin-hot/1"
+        }
+    ],
+    "v2ex-hot": [
+        {
+            "id": 2001,
+            "rank": 1,
+            "title": "大家用什么工具做数据分析？",
+            "node": "程序员",
+            "replies": 23,
+            "url": "https://example.org/v2ex-hot/1"
+        }
+    ],
+    "v2ex-latest": [
+        {
+            "id": 2002,
+            "rank": 1,
+            "title": "分享一个本地数据看板",
+            "node": "分享创造",
+            "replies": 2,
+            "url": "https://example.org/v2ex-latest/1"
+        }
     ]
 }

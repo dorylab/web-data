@@ -6,7 +6,7 @@ import { hello, open, test as probe } from '../../driver/src/index.ts';
 import * as cli from '../../driver/src/cli.ts';
 import { argv, parseRequest, normalize, FailureCode } from '../../driver/src/adapters.ts';
 import { Store, csv } from '../../driver/src/storage.ts';
-import { defaults, operations, type Reply, type Summary } from '../../shared/model.ts';
+import { adapters, defaults, operations, siteOrder, type Reply, type Summary } from '../../shared/model.ts';
 import definition from '../../dory.manifest.json';
 import samples from '../../fixtures/data/samples.json';
 
@@ -54,12 +54,33 @@ test('driver handshake, collection, reopening without CLI, Explorer and export',
     expect(await again.listTables!({}, signal)).toEqual([table]);
     await again.close();
 });
-test('the four adapters have distinct commands and preserve the declared site fields', () => {
+test('every adapter round-trips its own fields and filters, including empty snapshots', async () => {
+    const store = new Store(directory);
+    expect(operations).toHaveLength(16);
+    for (const locale of ['en', 'zh']) {
+        const sites = siteOrder(locale);
+        expect(sites).toHaveLength(10);
+        expect(new Set(sites)).toEqual(new Set(operations.map((key) => adapters[key].site)));
+    }
     for (const operation of operations) {
-        const spec = parseRequest({ ...defaults(operation), query: 'database && echo foo' });
+        const draft = defaults(operation);
+        const spec = parseRequest(
+            operation === 'arxiv-search' || operation === 'stackoverflow-search'
+                ? { ...draft, params: { query: 'SQL joins' } }
+                : { ...draft, query: 'database && echo foo' },
+        );
         const rows = operation === 'bilibili-search' ? samples.video : samples[operation];
         expect(normalize(spec, rows, new Date().toISOString()).rows).toEqual(rows);
-        expect(argv(spec).slice(0, 2)).toEqual(operation.split('-'));
+        expect(argv(spec).slice(0, 2)).toEqual([adapters[operation].site, adapters[operation].command]);
+        const saved = await store.save(spec, rows, signal);
+        const empty = await store.save(spec, [], signal);
+        expect((await store.read(empty.id, signal)).summary.columns).toContain(adapters[operation].primary);
+        const read = await store.read(saved.id, signal);
+        expect(read.rows).toEqual(rows);
+        expect(read.summary.request).toEqual(spec);
+        const output = await store.export({ id: saved.id, format: 'json', filter: '', sort: null }, signal);
+        expect(output.count).toBe(rows.length);
+        expect(() => parseRequest({ ...spec, limit: adapters[operation].max + 1 })).toThrow('invalid');
         if (spec.operation === 'bilibili-search') {
             expect(argv(spec)).toEqual(['bilibili', 'search', 'database && echo foo', '--type', 'video', '--page', '1', '--limit', '20']);
             expect(normalize({ ...spec, days: 7 }, rows, new Date(1720000000 * 1000).toISOString()).rows).toEqual(rows.slice(1));
@@ -68,6 +89,15 @@ test('the four adapters have distinct commands and preserve the declared site fi
     }
     for (const invalid of [
         { operation: 'browser', limit: 5 },
+        { operation: 'constructor', limit: 1 },
+        { ...defaults('github-trending-repos'), params: { since: 'yearly' } },
+        { ...defaults('hf-datasets'), params: { pipeline: 'text-generation' } },
+        { ...defaults('hf-models'), params: { search: '--help' } },
+        { ...defaults('hf-top'), params: { period: 'all' } },
+        { ...defaults('arxiv-recent'), params: { category: 'cs.AI&limit=1' } },
+        { ...defaults('arxiv-search'), params: { query: '  ' } },
+        { ...defaults('stackoverflow-search'), params: { query: '-h' } },
+        { ...defaults('juejin-hot'), params: { channel: 'unknown' } },
         { operation: 'zhihu-hot', limit: -1 },
         { operation: 'bilibili-hot', limit: 51 },
         { ...defaults('bilibili-search'), query: ' --help' },
@@ -145,4 +175,43 @@ test('only a matching host session can select an embedded browser endpoint', asy
     expect(await db.invoke!(call, signal, context)).toEqual({ ok: false, error: 'login' });
     expect(await db.listTables!({}, signal)).toHaveLength(1);
     await db.close();
+});
+
+test('public operations pass only declared arguments and keep search terms inside a single parameter', () => {
+    function args(operation: string, params: Record<string, string>) {
+        return argv(parseRequest({ operation, params, limit: 3 }));
+    }
+    expect(args('github-trending-repos', { since: 'weekly', language: 'c++' })).toEqual([
+        'github-trending',
+        'repos',
+        '--since',
+        'weekly',
+        '--language',
+        'c++',
+        '--limit',
+        '3',
+    ]);
+    expect(args('hf-models', { sort: 'likes', search: 'small', pipeline: 'text-generation' })).toEqual([
+        'hf',
+        'models',
+        '--search',
+        'small',
+        '--sort',
+        'likes',
+        '--pipeline',
+        'text-generation',
+        '--limit',
+        '3',
+    ]);
+    expect(args('arxiv-recent', {})).toEqual(['arxiv', 'recent', 'cs.AI', '--limit', '3']);
+    expect(args('stackoverflow-search', { query: 'C++ & SQL#' })).toEqual([
+        'stackoverflow',
+        'search',
+        'C%2B%2B%20%26%20SQL%23',
+        '--limit',
+        '3',
+    ]);
+    expect(args('juejin-hot', { channel: 'ai' })).toEqual(['juejin', 'hot', '--category', 'ai', '--limit', '3']);
+    expect(() => normalize(defaults('github-trending-repos'), [{ title: 'unexpected' }], '')).toThrow('response');
+    expect(() => normalize(defaults('producthunt-today'), [{ name: 'demo', author: {} }], '')).toThrow('response');
 });

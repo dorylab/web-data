@@ -49,8 +49,8 @@ test('CLI absence does not block history, collection errors are translated', asy
         </DoryProvider>,
     );
     expect(await screen.findByText('Reinstall the OpenCLI plugin to restore the bundled CLI.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Bilibili' }));
     await user.selectOptions(screen.getByRole('combobox', { name: 'Browser' }), 'chrome');
-    await user.click(screen.getByRole('button', { name: 'Popular videos' }));
     await user.click(screen.getByRole('button', { name: 'Collect' }));
     expect((await screen.findByRole('alert')).textContent).toContain('Sign in');
     expect(screen.getByRole('button', { name: /History/ })).toBeTruthy();
@@ -113,8 +113,8 @@ test('uses Dory by default, prompts for login, requires confirmation to clear an
         </DoryProvider>,
     );
     const button = (name: string) => screen.getByRole('button', { name });
+    await user.click(await screen.findByRole('button', { name: 'Zhihu' }));
     await screen.findByText('Built-in browser ready');
-    await user.click(button('Trending'));
     await user.click(button('Collect'));
     await screen.findByText(/Finish signing in/);
     expect(invoke).toHaveBeenCalledWith('collectWithBrowser', expect.objectContaining({ site: 'zhihu' }), expect.anything());
@@ -144,9 +144,10 @@ test('an unavailable host does not fall back to external Chrome for browser coll
             <App />
         </DoryProvider>,
     );
+    expect(await screen.findByRole('button', { name: 'Collect' })).toBeTruthy();
+    expect(screen.queryByRole('combobox', { name: 'Browser' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Zhihu' }));
     await screen.findByText(/Update Dory Desktop/);
-    expect(screen.getByRole('button', { name: 'Collect' })).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Trending' }));
     expect(screen.queryByRole('button', { name: 'Collect' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
     expect(invoke.mock.calls.some(([method]) => method === 'collect' || method === 'collectWithBrowser')).toBe(false);
@@ -156,9 +157,9 @@ test.each([
     ['zh', '哔哩哔哩', '热门视频'],
     ['zh-CN', '哔哩哔哩', '热门视频'],
     ['zh_TW', '哔哩哔哩', '热门视频'],
-    ['en', 'Hacker News', 'Top stories'],
-    ['ja', 'Hacker News', '人気記事'],
-    ['es', 'Hacker News', 'Destacados'],
+    ['en', 'GitHub Trending', 'Trending repositories'],
+    ['ja', 'GitHub Trending', '人気リポジトリ'],
+    ['es', 'GitHub Trending', 'Repositorios populares'],
 ])('orders and selects the default source for %s without collecting', async (language, site, operation) => {
     locale.mockReturnValue(language);
     invoke.mockImplementation(async (method: string) => {
@@ -201,6 +202,7 @@ test.each([
     expect(screen.getByRole('button', { pressed: true }).textContent).toBe(operation);
     expect(scan).toHaveBeenCalledWith(expect.objectContaining({ table: expectedTable }), expect.anything());
     const user = userEvent.setup();
+    if (table === 'hn') await user.click(screen.getByRole('button', { name: '哔哩哔哩' }));
     await user.click(screen.getByRole('button', { name: '搜索' }));
     expect(screen.getByRole('button', { pressed: true }).textContent).toBe('搜索');
 });

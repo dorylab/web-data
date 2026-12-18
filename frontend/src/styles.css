@@ -75,7 +75,51 @@ body {
     height: 22px;
 }
 .studio nav {
-    padding: 2px 12px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    flex: 1;
+    padding: 2px 10px 10px;
+}
+.site-list {
+    overflow-y: auto;
+    min-height: 0;
+    padding: 3px;
+}
+.studio nav button.site-toggle {
+    width: 100%;
+    gap: 7px;
+    padding: 9px 4px;
+    font-size: 13px;
+    border-radius: var(--curve);
+}
+.studio nav button.site-toggle:hover {
+    background: var(--subtle);
+}
+.site-toggle svg {
+    width: 14px;
+    height: 14px;
+    color: var(--secondary-text);
+}
+.site-toggle[aria-expanded='true'] svg {
+    transform: rotate(90deg);
+}
+.site-toggle[aria-expanded='true'] {
+    color: var(--foreground, CanvasText);
+}
+.studio nav .site-list .item {
+    padding-left: 23px;
+    text-align: left;
+}
+.details {
+    overflow-wrap: anywhere;
+}
+.studio fieldset label {
+    min-width: 0;
+    max-width: 100%;
+}
+.studio nav .site-list section {
+    margin-bottom: 2px;
 }
 .studio h2,
 .studio h1 {
@@ -86,7 +130,7 @@ body {
 .studio nav h2 {
     font-size: 12px;
     color: var(--secondary-text);
-    margin: 22px 10px 6px;
+    margin: 0;
     letter-spacing: 0.015em;
 }
 .studio nav .item {
@@ -105,7 +149,7 @@ body {
     color: var(--accent-foreground, CanvasText);
 }
 .studio nav .history {
-    margin-top: 24px;
+    margin-top: auto;
 }
 .history span {
     margin-left: auto;
@@ -113,8 +157,7 @@ body {
     font-size: 12px;
 }
 .environment {
-    margin-top: auto;
-    padding: 16px 20px;
+    padding: 14px 18px;
     border-top: 1px solid var(--line);
     font-size: 13px;
     font-weight: 550;
@@ -377,11 +420,18 @@ body {
         border: 0;
     }
     .studio nav {
-        display: flex;
-        align-items: end;
         gap: 6px;
-        overflow: auto;
         padding: 0 8px 8px;
+        flex: none;
+    }
+    .site-list {
+        display: flex;
+        align-items: start;
+        overflow: auto;
+        gap: 8px;
+    }
+    .studio nav .site-list .item {
+        padding: 6px 8px;
     }
     .studio nav section {
         white-space: nowrap;

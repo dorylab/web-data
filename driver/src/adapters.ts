@@ -1,4 +1,13 @@
-import { adapters, type Failure, type RequestSpec, type RecordRow } from '../../shared/model.ts';
+import {
+    adapters,
+    isOperation,
+    parameters,
+    type Filters,
+    type Parameter,
+    type Failure,
+    type RequestSpec,
+    type RecordRow,
+} from '../../shared/model.ts';
 
 export class FailureCode extends Error {
     constructor(readonly code: Failure) {
@@ -14,10 +23,28 @@ function integer(n: unknown, low: number, high: number): n is number {
 export function parseRequest(input: unknown): RequestSpec {
     if (!object(input)) throw new FailureCode('invalid');
     const { operation, limit, query, type, page, days } = input;
-    if (operation !== 'bilibili-search' && operation !== 'hackernews-top' && operation !== 'bilibili-hot' && operation !== 'zhihu-hot')
-        throw new FailureCode('invalid');
-    if (!integer(limit, 1, adapters[operation].max)) throw new FailureCode('invalid');
-    if (operation !== 'bilibili-search') return { operation, limit };
+    if (!isOperation(operation) || !integer(limit, 1, adapters[operation].max)) throw new FailureCode('invalid');
+    const keys: readonly Parameter[] = adapters[operation].params;
+    const values = input.params === undefined ? {} : input.params;
+    if (!object(values) || Object.keys(values).some((key) => !keys.some((k) => k === key))) throw new FailureCode('invalid');
+    if (operation !== 'bilibili-search') {
+        const params: Filters = {};
+        for (const key of keys) {
+            const field = parameters[key];
+            const raw = Object.hasOwn(values, key) ? values[key] : field.initial;
+            if (typeof raw !== 'string' || raw.length > 200 || Array.from(raw).some((char) => char.charCodeAt(0) < 32))
+                throw new FailureCode('invalid');
+            const value = raw.trim();
+            if (value.startsWith('-') || (field.flag === null && !value)) throw new FailureCode('invalid');
+            if ('options' in field && !field.options.some((option) => option === value)) throw new FailureCode('invalid');
+            if (key === 'category' && !/^[a-z]+(?:-[a-z]+)*(?:\.[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)?$/.test(value))
+                throw new FailureCode('invalid');
+            if (key === 'language' && value && !/^[\p{L}\p{N}.+#_-][\p{L}\p{N}.+#_ -]*$/u.test(value)) throw new FailureCode('invalid');
+            if (key === 'pipeline' && value && !/^[a-z0-9][a-z0-9-]*$/.test(value)) throw new FailureCode('invalid');
+            params[key] = value;
+        }
+        return { operation, limit, ...(keys.length ? { params } : {}) };
+    }
     if (
         typeof query !== 'string' ||
         !query.trim() ||
@@ -34,14 +61,26 @@ export function parseRequest(input: unknown): RequestSpec {
 }
 export function argv(request: RequestSpec) {
     const { site, command } = adapters[request.operation];
-    const search = request.operation === 'bilibili-search' ? [request.query, '--type', request.type, '--page', String(request.page)] : [];
-    return [site, command, ...search, '--limit', String(request.limit)];
+    const args: string[] = [site, command];
+    if (request.operation === 'bilibili-search') {
+        args.push(request.query, '--type', request.type, '--page', String(request.page));
+    } else {
+        for (const key of adapters[request.operation].params) {
+            const value = request.params?.[key];
+            if (!value) continue;
+            const { flag } = parameters[key];
+            if (flag) args.push(flag);
+            // The pinned Stack Overflow pipeline interpolates q directly into its URL.
+            args.push(request.operation === 'stackoverflow-search' ? encodeURIComponent(value) : value);
+        }
+    }
+    return [...args, '--limit', String(request.limit)];
 }
 export function normalize(request: RequestSpec, value: unknown, createdAt: string) {
     if (!Array.isArray(value)) throw new FailureCode('response');
     const fields: readonly string[] = adapters[request.operation].fields;
     const rows: RecordRow[] = value.slice(0, request.limit).map((row: unknown) => {
-        if (!object(row) || typeof row.title !== 'string') throw new FailureCode('response');
+        if (!object(row) || typeof row[adapters[request.operation].primary] !== 'string') throw new FailureCode('response');
         // Keep only known adapter output, never CLI traces or error metadata.
         return Object.fromEntries(
             fields

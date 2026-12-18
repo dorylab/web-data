@@ -2,10 +2,18 @@ import { randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
 import { access, link, lstat, mkdir, open, readdir, realpath, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
-import { adapters, displayedRows, type HistoryPage, type RecordRow, type RequestSpec, type Summary } from '../../shared/model.ts';
+import {
+    adapters,
+    isOperation,
+    displayedRows,
+    type HistoryPage,
+    type RecordRow,
+    type RequestSpec,
+    type Summary,
+} from '../../shared/model.ts';
 import { FailureCode, normalize, object, parseRequest } from './adapters.ts';
 
-const pattern = /^(hackernews-top|bilibili-hot|bilibili-search|zhihu-hot)_\d{8}T\d{9}Z_[a-f0-9-]{36}$/;
+const pattern = /^([a-z0-9-]+)_\d{8}T\d{9}Z_[a-f0-9-]{36}$/;
 const stamp = (time: string) => time.replace(/[-:.]/g, '');
 const maxBytes = 3 * 1024 * 1024;
 
@@ -85,7 +93,7 @@ export class Store {
         return summary;
     }
     async read(id: unknown, signal: AbortSignal) {
-        if (typeof id !== 'string' || !pattern.test(id)) throw new FailureCode('invalid');
+        if (typeof id !== 'string' || !isOperation(pattern.exec(id)?.[1])) throw new FailureCode('invalid');
         const dir = await this.folder('snapshots', false);
         if (!dir) throw new FailureCode('storage');
         const raw = await readJson(join(dir, id + '.json'), signal);
@@ -98,7 +106,7 @@ export class Store {
         if (
             !id.startsWith(request.operation + '_' + stamp(createdAt) + '_') ||
             !Array.isArray(columns) ||
-            !columns.includes('title') ||
+            !columns.includes(adapters[request.operation].primary) ||
             columns.some((k) => !fields.includes(k)) ||
             new Set(columns).size !== columns.length
         )

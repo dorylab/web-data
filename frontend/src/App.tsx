@@ -20,6 +20,10 @@ import {
     adapters,
     defaults,
     operations,
+    parameters,
+    siteOrder,
+    type Parameter,
+    type Site,
     type Environment,
     type HistoryPage,
     type Operation,
@@ -30,10 +34,50 @@ import { errorKey, useInvoke } from './api';
 import { useText } from './text';
 import Results from './Results';
 
+function parameterLabel(key: Parameter, value: string, t: ReturnType<typeof useText>) {
+    const field = parameters[key];
+    if ('options' in field) {
+        const option = field.options.find((item) => item === value);
+        if (option) return t[option];
+    }
+    return value;
+}
+
 function Parameters({ request, change }: { request: RequestSpec; change: (spec: RequestSpec) => void }) {
     const t = useText();
     return (
         <>
+            {request.operation !== 'bilibili-search' &&
+                adapters[request.operation].params.map((key) => {
+                    const field = parameters[key];
+                    const value = request.params?.[key] ?? field.initial;
+                    const update = (next: string) => change({ ...request, params: { ...request.params, [key]: next } });
+                    return (
+                        <label className={'options' in field ? undefined : 'query'} key={key}>
+                            {t[key]}
+                            {'options' in field ? (
+                                <Select value={value} onChange={(e) => update(e.target.value)}>
+                                    {field.options.map((option) => (
+                                        <option key={option} value={option}>
+                                            {t[option]}
+                                        </option>
+                                    ))}
+                                </Select>
+                            ) : (
+                                <Input
+                                    type={key === 'query' || key === 'search' ? 'search' : 'text'}
+                                    required={field.flag === null}
+                                    placeholder={field.example || undefined}
+                                    title={field.flag ? t.optional : undefined}
+                                    pattern={String.raw`(?!\s*-).*\S.*`}
+                                    maxLength={200}
+                                    value={value}
+                                    onChange={(e) => update(e.target.value)}
+                                />
+                            )}
+                        </label>
+                    );
+                })}
             {request.operation === 'bilibili-search' && (
                 <>
                     <label className="query">
@@ -103,6 +147,16 @@ function Details({ item }: { item: Summary }) {
     return (
         <span className="details">
             {new Date(item.createdAt).toLocaleString(locale)}
+            {r.operation !== 'bilibili-search' &&
+                adapters[r.operation].params.map((key) => {
+                    const value = r.params?.[key];
+                    return value ? (
+                        <span key={key}>
+                            {' '}
+                            · {t[key]} {parameterLabel(key, value, t)}
+                        </span>
+                    ) : null;
+                })}
             {r.operation === 'bilibili-search' && (
                 <>
                     {' '}
@@ -132,8 +186,9 @@ function Workspace({ items }: { items: Summary[] }) {
     });
     const [chosen, setChosen] = useState<Summary>();
     const [draft, setDraft] = useState<RequestSpec>();
-    const sites = locale === 'zh' ? (['bilibili', 'zhihu', 'hackernews'] as const) : (['hackernews', 'bilibili', 'zhihu'] as const);
-    const defaultOperation = locale === 'zh' ? 'bilibili-hot' : 'hackernews-top';
+    const sites = siteOrder(locale);
+    const defaultOperation = locale === 'zh' ? 'bilibili-hot' : 'github-trending-repos';
+    const [collapsed, setCollapsed] = useState<Site>();
     // A saved selection or history link takes precedence over the locale default.
     const current =
         items.find((item) => item.id === (chosen?.id ?? restored.data?.table)) ??
@@ -141,12 +196,21 @@ function Workspace({ items }: { items: Summary[] }) {
     const request = draft ?? current?.request ?? defaults(defaultOperation);
     const op = request.operation;
     const adapter = adapters[op];
+    const activeSection = useRef<HTMLElement>(null);
+    useEffect(() => {
+        const reveal = () => activeSection.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+        reveal();
+        window.addEventListener('resize', reveal);
+        return () => window.removeEventListener('resize', reveal);
+    }, [op, collapsed, locale]);
     const selected = !draft || current?.request.operation === op ? current : items.find((i) => i.request.operation === op);
     const controller = useRef<AbortController | null>(null);
     useEffect(() => () => controller.current?.abort(), []);
     const [mode, setMode] = useState<'embedded' | 'chrome'>('embedded');
     const [confirmClear, setConfirmClear] = useState(false);
     const embedded = mode === 'embedded';
+    const showBrowser = history ? items.some((item) => adapters[item.request.operation].browser) : adapter.browser;
+    const envMode = showBrowser ? mode : 'public';
     const supportsBrowser =
         context.capabilities.includes('data.scan') &&
         context.methods.includes('browserSession') &&
@@ -154,15 +218,15 @@ function Workspace({ items }: { items: Summary[] }) {
     const service = useQuery({
         queryKey: ['browserSession'],
         queryFn: ({ signal }) => invoke<{ available: boolean }>('browserSession', { action: 'status' }, signal),
-        enabled: embedded && supportsBrowser,
+        enabled: showBrowser && embedded && supportsBrowser,
         staleTime: Infinity,
     });
     const session = useMutation({
         mutationFn: (args: { action: 'login' | 'clear'; site: string }) => invoke<null>('browserSession', args),
     });
     const env = useQuery({
-        queryKey: ['environment', mode],
-        queryFn: ({ signal }) => invoke<Environment>('checkEnvironment', { mode }, signal),
+        queryKey: ['environment', envMode],
+        queryFn: ({ signal }) => invoke<Environment>('checkEnvironment', { mode: envMode }, signal),
         enabled: context.methods.includes('checkEnvironment'),
         staleTime: 60000,
     });
@@ -236,15 +300,17 @@ function Workspace({ items }: { items: Summary[] }) {
               ? t[errorKey(env.error)]
               : env.data?.demo
                 ? t.demo
-                : embedded
-                  ? service.data?.available
-                      ? t.ready
-                      : t.upgradeHost
-                  : env.data?.bridge
-                    ? t.connected
-                    : env.data?.bridge === false
-                      ? t.bridge
-                      : t.unknown;
+                : !showBrowser
+                  ? t.public
+                  : embedded
+                    ? service.data?.available
+                        ? t.ready
+                        : t.upgradeHost
+                    : env.data?.bridge
+                      ? t.connected
+                      : env.data?.bridge === false
+                        ? t.bridge
+                        : t.unknown;
     const alert = session.error ?? collect.error ?? nav.error;
     const message = alert && embedded && errorKey(alert) === 'login' ? t.loginNeeded : alert ? t[errorKey(alert)] : null;
     return (
@@ -261,26 +327,46 @@ function Workspace({ items }: { items: Summary[] }) {
                             {t.sites}
                         </Button>
                     ) : (
-                        sites.map((site) => (
-                            <section key={site}>
-                                <h2>{t[site]}</h2>
-                                {operations
-                                    .filter((key) => adapters[key].site === site)
-                                    .map((key) => (
-                                        <button
-                                            className="item"
-                                            type="button"
-                                            aria-pressed={key === op}
-                                            key={key}
-                                            onClick={() => choose(key)}
-                                            disabled={busy}
-                                        >
-                                            {key === 'bilibili-search' ? <Search /> : <TrendingUp />}
-                                            {t[key]}
-                                        </button>
-                                    ))}
-                            </section>
-                        ))
+                        <div className="site-list">
+                            {sites.map((site) => {
+                                const actions = operations.filter((key) => adapters[key].site === site);
+                                const active = adapter.site === site;
+                                const expanded = active && collapsed !== site;
+                                return (
+                                    <section key={site} ref={active ? activeSection : undefined}>
+                                        <h2>
+                                            <button
+                                                type="button"
+                                                className="site-toggle"
+                                                aria-expanded={expanded}
+                                                disabled={busy}
+                                                onClick={() => {
+                                                    setCollapsed(expanded ? site : undefined);
+                                                    if (!active) choose(actions[0]);
+                                                }}
+                                            >
+                                                <ChevronRight aria-hidden="true" />
+                                                {t[site]}
+                                            </button>
+                                        </h2>
+                                        {expanded &&
+                                            actions.map((key) => (
+                                                <button
+                                                    className="item"
+                                                    type="button"
+                                                    aria-pressed={key === op}
+                                                    key={key}
+                                                    onClick={() => choose(key)}
+                                                    disabled={busy}
+                                                >
+                                                    {adapters[key].command === 'search' ? <Search /> : <TrendingUp />}
+                                                    {t[key]}
+                                                </button>
+                                            ))}
+                                    </section>
+                                );
+                            })}
+                        </div>
                     )}
                     <button
                         className="item history"
@@ -296,20 +382,22 @@ function Workspace({ items }: { items: Summary[] }) {
                 </nav>
                 {context.methods.includes('checkEnvironment') && (
                     <div className="environment">
-                        <label className="browser-mode">
-                            {t.browserMode}
-                            <Select
-                                value={mode}
-                                disabled={busy}
-                                onChange={(e) => {
-                                    resetBrowser();
-                                    setMode(e.target.value === 'chrome' ? 'chrome' : 'embedded');
-                                }}
-                            >
-                                <option value="embedded">{t.builtin}</option>
-                                <option value="chrome">{t.chrome}</option>
-                            </Select>
-                        </label>
+                        {showBrowser && (
+                            <label className="browser-mode">
+                                {t.browserMode}
+                                <Select
+                                    value={mode}
+                                    disabled={busy}
+                                    onChange={(e) => {
+                                        resetBrowser();
+                                        setMode(e.target.value === 'chrome' ? 'chrome' : 'embedded');
+                                    }}
+                                >
+                                    <option value="embedded">{t.builtin}</option>
+                                    <option value="chrome">{t.chrome}</option>
+                                </Select>
+                            </label>
+                        )}
                         <div>
                             <span>OpenCLI {env.data?.version}</span>
                             <button
@@ -318,7 +406,7 @@ function Workspace({ items }: { items: Summary[] }) {
                                 aria-label={t.refresh}
                                 onClick={() => {
                                     void env.refetch();
-                                    if (embedded && supportsBrowser) void service.refetch();
+                                    if (showBrowser && embedded && supportsBrowser) void service.refetch();
                                 }}
                                 disabled={env.isFetching}
                             >

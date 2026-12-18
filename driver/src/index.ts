@@ -90,6 +90,9 @@ export const open: AppDriver['open'] = async ({ directory }, signal) => {
                             const data = demo
                                 ? await sample(request, signal)
                                 : await execute(request, signal, embedded ? browser?.endpoint : undefined);
+                            // OpenCLI 2.1.0 also returns [] when the Product Hunt feed request fails.
+                            if (request.operation === 'producthunt-today' && Array.isArray(data) && !data.length)
+                                throw new FailureCode('response');
                             // The hot-list adapters map an authentication error to [].
                             if (embedded && request.operation !== 'bilibili-search' && Array.isArray(data) && data.length === 0)
                                 throw new FailureCode('login');

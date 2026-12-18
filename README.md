@@ -2,11 +2,20 @@
 
 English · [简体中文](README.zh.md) · [日本語](README.ja.md) · [Español](README.es.md)
 
-Version 0.3.3 requires Dory Desktop with support for `driver.browserSites`. Upgrade Dory before installing the plugin. The first browser action for each site in a workspace session asks for consent. Declining does not switch to Chrome. You may need to sign in again after upgrading. Existing connections and snapshots use the same identifiers and format.
+Version 0.4.0 requires Dory Desktop with support for `driver.browserSites`. Upgrade Dory before installing the plugin. The first browser action for each site in a workspace session asks for consent. Declining does not switch to Chrome. You may need to sign in again after upgrading. Existing connections and snapshots use the same identifiers and format.
 
-The Chinese interface lists Bilibili and Zhihu first and defaults to popular Bilibili videos. Other languages default to Hacker News top stories. A selected snapshot takes priority. Opening the workspace does not start collection.
+The Chinese interface lists Bilibili, Zhihu, Juejin and V2EX first and defaults to popular Bilibili videos. Other languages default to GitHub Trending. A selected snapshot takes priority. Opening the workspace does not start collection.
 
-A local data source for Dory Desktop on Apple Silicon. Collect Hacker News top stories, popular Bilibili videos, Bilibili search results and Zhihu trends. Sort and filter snapshots, export CSV or JSON and browse each snapshot in Explorer.
+A local data source for Dory Desktop on Apple Silicon. Choose from 16 operations across 10 sites. Sort and filter snapshots, export CSV or JSON and browse each snapshot in Explorer.
+
+Eight sources work without signing in or opening a browser.
+
+- Filter GitHub Trending by time range and language, read Hacker News top stories or browse the latest day of Product Hunt launches.
+- Browse Hugging Face papers by period. Search and sort models and datasets, or filter models by task.
+- Browse recent arXiv papers by category and hot Stack Overflow questions. Both support keyword search.
+- Filter Juejin articles by category or choose hot or latest V2EX topics.
+
+Requests default to 20 rows. GitHub Trending and arXiv search allow up to 25, Bilibili search up to 20 and other operations up to 50. Actual counts vary by source.
 
 [OpenCLI](https://github.com/jackwener/OpenCLI) 2.1.0 runs inside Dory Desktop. No global installation is needed. Bilibili and Zhihu use the built-in Chromium browser in updated Dory Desktop by default. Sign in in the site window, close it and collect again. Clear sign-in removes local site data for this connection. Only the optional External Chrome mode requires Browser Bridge. The publication window filters the retrieved video page locally.
 

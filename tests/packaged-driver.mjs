@@ -5,6 +5,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { samples } from './packaged-public.mjs';
 import { verifyBrowser } from './packaged-browser.mjs';
 import manifest from '../dory.manifest.json' with { type: 'json' };
 
@@ -18,11 +19,12 @@ try {
     await writeFile(
         preload,
         `
+        import { publicResponse } from ${JSON.stringify(new URL('./packaged-public.mjs', import.meta.url).href)};
         process.versions.electron ??= 'test';
         globalThis.fetch = async uri => {
             if (String(uri).includes('/topstories')) return Response.json([10]);
             if (String(uri).includes('/item/10')) return Response.json({ id: 10, title: 'Fixture', score: 1, by: 'reader', descendants: 2 });
-            throw new Error('Network disabled');
+            return publicResponse(new URL(uri.url ?? uri));
         };
     `,
     );
@@ -46,6 +48,12 @@ try {
         assert.equal(reply.ok, true, reply.error);
         const result = await connection.scan({ table: reply.data.id, offset: 0, limit: 1 }, signal);
         assert.equal(result.rows[0].title, 'Fixture');
+        for (const [operation, params, column, expected] of samples) {
+            const snapshot = await connection.invoke({ method: 'collect', args: { operation, params, limit: 3 } }, signal);
+            assert.equal(snapshot.ok, true, operation + ' ' + snapshot.error);
+            const page = await connection.scan({ table: snapshot.data.id, offset: 0, limit: 1 }, signal);
+            assert.equal(page.rows[0]?.[column], expected, operation);
+        }
         await verifyBrowser(join(root, manifest.driver.entry), connection, signal, installed.driver.browserSites);
     } finally {
         await connection.close();

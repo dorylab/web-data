@@ -2,30 +2,41 @@
 
 [English](README.md) · 简体中文 · [日本語](README.ja.md) · [Español](README.es.md)
 
-0.3.3 需要支持 `driver.browserSites` 的 Dory Desktop，请先升级宿主，再安装插件。每次打开工作台后，首次对某个站点使用内置浏览器时，Dory 会列出允许访问的地址并请求授权。拒绝后不会自动改用 Chrome。升级后可能需要重新登录网站，已有连接和快照格式不变。
+0.4.0 需要支持 `driver.browserSites` 的 Dory Desktop，请先升级宿主，再安装插件。每次打开工作台后，首次对某个站点使用内置浏览器时，Dory 会列出允许访问的地址并请求授权。拒绝后不会自动改用 Chrome。升级后可能需要重新登录网站，已有连接和快照格式不变。
 
-没有指定快照时，中文界面默认选中哔哩哔哩热门视频，并将哔哩哔哩和知乎排在前面。其他语言默认选中 Hacker News 热榜。仍可手动切换来源或打开历史快照。只有点击采集或按回车确认才会发起请求。
+没有指定快照时，中文界面默认选中哔哩哔哩热门视频，并将哔哩哔哩、知乎、掘金和 V2EX 排在前面。其他语言默认选中 GitHub Trending 热门仓库。仍可手动切换来源或打开历史快照。只有点击采集或按回车确认才会发起请求。
 
 适用于 Apple Silicon Mac 的 Dory Desktop 本地数据源插件。通过本机 [OpenCLI](https://github.com/jackwener/OpenCLI) 手动采集数据，每次成功采集生成独立快照。
 
 ## 安装和使用
 
 1. 插件已包含 [OpenCLI](https://github.com/jackwener/OpenCLI) 2.1.0，直接使用 Dory Desktop 的运行环境。无需全局安装 OpenCLI 或 Node.js。
-2. Hacker News 无需浏览器。B 站和知乎默认使用新版 Dory Desktop 的内置 Chromium。若希望复用 Chrome 的登录状态，在左下角「采集浏览器」选择「外部 Chrome」，并在 Chrome 安装 [Browser Bridge](https://chromewebstore.google.com/detail/opencli/ildkmabpimmkaediidaifkhjpohdnifk) 后打开对应网站。旧版 Dory Desktop 需升级才能使用内置模式。
+2. 8 个公开来源（含 Hacker News）无需浏览器或登录。B 站和知乎默认使用新版 Dory Desktop 的内置 Chromium。若希望复用 Chrome 的登录状态，在左下角「采集浏览器」选择「外部 Chrome」，并在 Chrome 安装 [Browser Bridge](https://chromewebstore.google.com/detail/opencli/ildkmabpimmkaediidaifkhjpohdnifk) 后打开对应网站。旧版 Dory Desktop 需升级才能使用内置模式。
 3. 在 Dory Desktop 的「应用中心 → 从本地安装」选择 `dist/` 中的 .doryapp，核对 ID `local.opencli-studio` 与发布者 `local`。这是未签名的本地包，需允许本地原生驱动并确认安装。驱动及内置 OpenCLI 以当前用户权限运行，仅使用可信安装和适配器。
 4. 新建 OpenCLI 数据源，选择自己有读写权限的本地目录，建议使用单独的 APFS 文件夹。测试连接只验证目录，OpenCLI 状态在工作台显示。
 5. 在采集工作台选择来源，填写参数后单击「开始采集」。例如选择 Hacker News 热榜，数量填 20，采集后单击 score 排序，用筛选框搜索标题或作者，再选择筛选结果或全部记录，点击「保存到…」。
 6. 在「采集历史」查看旧结果或按原参数再次采集。在 Explorer 中按表名查看字段和数据。即使离线，已有快照仍可查看和导出。
    内置模式下，点击「登录网站」或在采集要求登录时完成验证，关闭登录窗口后重新采集。登录状态按 Dory 用户、工作区、连接和网站隔离，保存在本机。点击「清除登录状态」并确认可删除此连接下该站点的浏览数据，已采集的快照仍保留。内置模式不会自动切换到 Chrome。
 
-| 操作             | 数量上限 | 额外参数                                           |
-| ---------------- | -------- | -------------------------------------------------- |
-| Hacker News 热榜 | 50       | 无                                                 |
-| B 站热门视频     | 50       | 无                                                 |
-| B 站搜索         | 20       | 关键词、视频或用户、页码，视频可按本页发布时间筛选 |
-| 知乎热榜         | 50       | 无                                                 |
+| 操作                     | 数量上限 | 额外参数                                           |
+| ------------------------ | -------- | -------------------------------------------------- |
+| GitHub Trending 热门仓库 | 25       | 日榜、周榜或月榜，可选一种编程语言                 |
+| Product Hunt 每日新品    | 50       | 取公开订阅源最近发布日的产品                       |
+| Hugging Face 热门论文    | 50       | 日榜、周榜或月榜                                   |
+| Hugging Face 模型        | 50       | 名称或作者、排序方式、模型任务                     |
+| Hugging Face 数据集      | 50       | 名称或作者、排序方式                               |
+| arXiv 最新论文           | 50       | 学科分类，默认 `cs.AI`                             |
+| arXiv 搜索论文           | 25       | 关键词                                             |
+| Stack Overflow 热门问题  | 50       | 无                                                 |
+| Stack Overflow 搜索问题  | 50       | 关键词                                             |
+| 掘金热门文章             | 50       | 后端、前端、Android、iOS 或人工智能                |
+| V2EX 热门话题、最新话题  | 各 50    | 无                                                 |
+| Hacker News 热榜         | 50       | 无                                                 |
+| B 站热门视频             | 50       | 无                                                 |
+| B 站搜索                 | 20       | 关键词、视频或用户、页码，视频可按本页发布时间筛选 |
+| 知乎热榜                 | 50       | 无                                                 |
 
-实际返回数可能更少。OpenCLI 2.1.0 发布包没有发布时间参数，插件按返回记录的 pubdate_ts 在本页本地筛选。列表分页仅切换已有记录。请求超过 20 秒会停止，可减少数量或检查浏览器登录状态后重试。
+实际返回数可能更少。Hugging Face 模型和数据集可按下载量、点赞量、趋势、创建时间或更新时间排序。B 站视频搜索使用的 OpenCLI 2.1.0 发布包没有发布时间参数，插件按返回记录的 pubdate_ts 在本页本地筛选。列表分页仅切换已有记录。请求超过 20 秒会停止，可减少数量或检查浏览器登录状态后重试。
 
 ## 数据和权限
 
@@ -44,7 +55,7 @@ npm ci
 npm run preview -- --locale zh
 ```
 
-打开终端打印的本地链接，按 Ctrl+C 停止。预览读取 `fixtures/data/samples.json` 的固定样例，采集和导出会写入 `fixtures/data/opencli-studio/`。预览中的关键词和页码用于演示输入与历史回放，不会实际访问网站。Explorer 由 Desktop 提供。
+打开终端打印的本地链接，按 Ctrl+C 停止。预览读取 `fixtures/data/samples.json` 的固定样例，采集和导出会写入 `fixtures/data/opencli-studio/`。预览中的筛选参数和页码用于演示输入与历史回放，不会实际访问网站。Explorer 由 Desktop 提供。
 
 ```sh
 npm run typecheck
