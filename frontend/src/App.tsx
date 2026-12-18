@@ -132,8 +132,13 @@ function Workspace({ items }: { items: Summary[] }) {
     });
     const [chosen, setChosen] = useState<Summary>();
     const [draft, setDraft] = useState<RequestSpec>();
-    const current = items.find((i) => i.id === (chosen?.id ?? restored.data?.table)) ?? items[0];
-    const request = draft ?? current?.request ?? defaults('hackernews-top');
+    const sites = locale === 'zh' ? (['bilibili', 'zhihu', 'hackernews'] as const) : (['hackernews', 'bilibili', 'zhihu'] as const);
+    const defaultOperation = locale === 'zh' ? 'bilibili-hot' : 'hackernews-top';
+    // A saved selection or history link takes precedence over the locale default.
+    const current =
+        items.find((item) => item.id === (chosen?.id ?? restored.data?.table)) ??
+        items.find((item) => item.request.operation === defaultOperation);
+    const request = draft ?? current?.request ?? defaults(defaultOperation);
     const op = request.operation;
     const adapter = adapters[op];
     const selected = !draft || current?.request.operation === op ? current : items.find((i) => i.request.operation === op);
@@ -256,7 +261,7 @@ function Workspace({ items }: { items: Summary[] }) {
                             {t.sites}
                         </Button>
                     ) : (
-                        (['hackernews', 'bilibili', 'zhihu'] as const).map((site) => (
+                        sites.map((site) => (
                             <section key={site}>
                                 <h2>{t[site]}</h2>
                                 {operations

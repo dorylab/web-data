@@ -17,7 +17,14 @@ test('collect, sort, page, filter, export and reopen samples in sandbox', async 
             const button = (name: string) => app.getByRole('button', { name, exact: true });
             await expect(app.locator('.brand')).toHaveText('OpenCLI');
             await expect(app.getByText('Sample data')).toBeVisible();
-            await button('Top stories').click();
+            const firstSource = app.locator('nav section h2').first();
+            await expect(firstSource).toHaveText('Hacker News');
+            await expect(button('Top stories')).toHaveAttribute('aria-pressed', 'true');
+            await page.locator('#locale').selectOption('zh');
+            await expect(firstSource).toHaveText('哔哩哔哩');
+            await expect(button('热门视频')).toHaveAttribute('aria-pressed', 'true');
+            await page.locator('#locale').selectOption('en');
+            await expect(button('Top stories')).toHaveAttribute('aria-pressed', 'true');
             await button('Collect').click();
             const rows = app.locator('tbody tr');
             await expect(rows).toHaveCount(10);

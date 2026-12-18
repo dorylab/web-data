@@ -2,7 +2,9 @@
 
 [English](README.md) · 简体中文 · [日本語](README.ja.md) · [Español](README.es.md)
 
-0.3.2 需要支持 `driver.browserSites` 的 Dory Desktop，请先升级宿主，再安装插件。每次打开工作台后，首次对某个站点使用内置浏览器时，Dory 会列出允许访问的地址并请求授权。拒绝后不会自动改用 Chrome。升级后可能需要重新登录网站，已有连接和快照格式不变。
+0.3.3 需要支持 `driver.browserSites` 的 Dory Desktop，请先升级宿主，再安装插件。每次打开工作台后，首次对某个站点使用内置浏览器时，Dory 会列出允许访问的地址并请求授权。拒绝后不会自动改用 Chrome。升级后可能需要重新登录网站，已有连接和快照格式不变。
+
+没有指定快照时，中文界面默认选中哔哩哔哩热门视频，并将哔哩哔哩和知乎排在前面。其他语言默认选中 Hacker News 热榜。仍可手动切换来源或打开历史快照。只有点击采集或按回车确认才会发起请求。
 
 适用于 Apple Silicon Mac 的 Dory Desktop 本地数据源插件。通过本机 [OpenCLI](https://github.com/jackwener/OpenCLI) 手动采集数据，每次成功采集生成独立快照。
 

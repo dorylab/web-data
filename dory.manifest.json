@@ -3,7 +3,7 @@
     "apiVersion": 1,
     "id": "local.opencli-studio",
     "name": "OpenCLI",
-    "version": "0.3.2",
+    "version": "0.3.3",
     "publisher": "local",
     "type": "datasource",
     "driver": {

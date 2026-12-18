@@ -5,13 +5,19 @@ import { DoryProvider } from '@getdory/app-ui';
 import Results from '../../frontend/src/Results';
 import App from '../../frontend/src/App';
 
-const { invoke, scan, saveResults } = vi.hoisted(() => ({ invoke: vi.fn(), scan: vi.fn(), saveResults: vi.fn() }));
+const { invoke, scan, saveResults, locale, restored } = vi.hoisted(() => ({
+    invoke: vi.fn(),
+    scan: vi.fn(),
+    saveResults: vi.fn(),
+    locale: vi.fn(),
+    restored: vi.fn(),
+}));
 vi.mock('@getdory/app-sdk', () => ({
     createDoryApp: async () => ({
         app: {
             ready: async () => {},
             getContext: async () => ({
-                locale: 'en',
+                locale: locale() ?? 'en',
                 canSaveResults: true,
                 viewId: 'home',
                 methods: ['listSnapshots', 'collect', 'checkEnvironment', 'browserSession', 'collectWithBrowser'],
@@ -20,7 +26,7 @@ vi.mock('@getdory/app-sdk', () => ({
             onThemeChange() {},
             dispose() {},
         },
-        storage: { get: async () => ({}) },
+        storage: { get: async () => restored() ?? {}, set: async () => {} },
         driver: { invoke },
         workspace: { saveResults },
         data: { scan },
@@ -144,4 +150,57 @@ test('an unavailable host does not fall back to external Chrome for browser coll
     expect(screen.queryByRole('button', { name: 'Collect' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
     expect(invoke.mock.calls.some(([method]) => method === 'collect' || method === 'collectWithBrowser')).toBe(false);
+});
+
+test.each([
+    ['zh', '哔哩哔哩', '热门视频'],
+    ['zh-CN', '哔哩哔哩', '热门视频'],
+    ['zh_TW', '哔哩哔哩', '热门视频'],
+    ['en', 'Hacker News', 'Top stories'],
+    ['ja', 'Hacker News', '人気記事'],
+    ['es', 'Hacker News', 'Destacados'],
+])('orders and selects the default source for %s without collecting', async (language, site, operation) => {
+    locale.mockReturnValue(language);
+    invoke.mockImplementation(async (method: string) => {
+        if (method === 'listSnapshots') return { ok: true, data: { items: [], skipped: 0 } };
+        if (method === 'browserSession') return { ok: true, data: { available: true } };
+        return { ok: true, data: { demo: true } };
+    });
+    render(
+        <DoryProvider>
+            <App />
+        </DoryProvider>,
+    );
+    const selected = await screen.findByRole('button', { pressed: true });
+    expect(selected.textContent).toBe(operation);
+    expect(screen.getAllByRole('heading', { level: 2 })[0].textContent).toBe(site);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toContain(site);
+    expect(invoke.mock.calls.some(([method]) => method === 'collect' || method === 'collectWithBrowser')).toBe(false);
+});
+
+test.each([
+    ['missing', '热门视频', 'cn'],
+    ['hn', '热榜', 'hn'],
+])('Chinese workspace respects the requested snapshot and falls back by locale for %s', async (table, operation, expectedTable) => {
+    locale.mockReturnValue('zh');
+    restored.mockReturnValue({ table });
+    const items = [
+        { id: 'hn', request: { operation: 'hackernews-top', limit: 20 } },
+        { id: 'cn', request: { operation: 'bilibili-hot', limit: 20 } },
+    ].map((item) => ({ ...item, count: 0, columns: ['title'], createdAt: '2026-01-01' }));
+    scan.mockResolvedValue({ rows: [], total: 0 });
+    invoke.mockImplementation(async (method: string) =>
+        method === 'listSnapshots' ? { ok: true, data: { items, skipped: 0 } } : { ok: true, data: { demo: true } },
+    );
+    render(
+        <DoryProvider>
+            <App />
+        </DoryProvider>,
+    );
+    await screen.findByRole('button', { name: '开始采集' });
+    expect(screen.getByRole('button', { pressed: true }).textContent).toBe(operation);
+    expect(scan).toHaveBeenCalledWith(expect.objectContaining({ table: expectedTable }), expect.anything());
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: '搜索' }));
+    expect(screen.getByRole('button', { pressed: true }).textContent).toBe('搜索');
 });

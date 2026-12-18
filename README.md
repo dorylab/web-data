@@ -2,7 +2,9 @@
 
 English · [简体中文](README.zh.md) · [日本語](README.ja.md) · [Español](README.es.md)
 
-Version 0.3.2 requires Dory Desktop with support for `driver.browserSites`. Upgrade Dory before installing the plugin. The first browser action for each site in a workspace session asks for consent. Declining does not switch to Chrome. You may need to sign in again after upgrading. Existing connections and snapshots use the same identifiers and format.
+Version 0.3.3 requires Dory Desktop with support for `driver.browserSites`. Upgrade Dory before installing the plugin. The first browser action for each site in a workspace session asks for consent. Declining does not switch to Chrome. You may need to sign in again after upgrading. Existing connections and snapshots use the same identifiers and format.
+
+The Chinese interface lists Bilibili and Zhihu first and defaults to popular Bilibili videos. Other languages default to Hacker News top stories. A selected snapshot takes priority. Opening the workspace does not start collection.
 
 A local data source for Dory Desktop on Apple Silicon. Collect Hacker News top stories, popular Bilibili videos, Bilibili search results and Zhihu trends. Sort and filter snapshots, export CSV or JSON and browse each snapshot in Explorer.
 
