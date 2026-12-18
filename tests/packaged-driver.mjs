@@ -1,16 +1,19 @@
 // Smoke-test our own CI build without a global CLI, browser profile or live site.
 import assert from 'node:assert/strict';
 import childProcess from 'node:child_process';
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { verifyBrowser } from './packaged-browser.mjs';
 import manifest from '../dory.manifest.json' with { type: 'json' };
 
 const root = await mkdtemp(join(tmpdir(), 'opencli-package-'));
 try {
     const archive = `dist/${manifest.id}-${manifest.version}-darwin-${process.arch}.doryapp`;
     childProcess.execFileSync('tar', ['-xf', archive, '-C', root]);
+    const installed = JSON.parse(await readFile(join(root, 'dory.manifest.json'), 'utf8'));
+    assert.deepEqual(installed.driver.browserSites, manifest.driver.browserSites);
     const preload = join(root, 'fixture.mjs');
     await writeFile(
         preload,
@@ -43,6 +46,7 @@ try {
         assert.equal(reply.ok, true, reply.error);
         const result = await connection.scan({ table: reply.data.id, offset: 0, limit: 1 }, signal);
         assert.equal(result.rows[0].title, 'Fixture');
+        await verifyBrowser(join(root, manifest.driver.entry), connection, signal, installed.driver.browserSites);
     } finally {
         await connection.close();
     }

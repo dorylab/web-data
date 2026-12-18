@@ -2,6 +2,8 @@
 
 English · [简体中文](README.zh.md) · [日本語](README.ja.md) · [Español](README.es.md)
 
+Version 0.3.1 requires Dory Desktop with support for `driver.browserSites`. Upgrade Dory before installing the plugin. The first browser action for each site in a workspace session asks for consent. Declining does not switch to Chrome. You may need to sign in again after upgrading. Existing connections and snapshots use the same identifiers and format.
+
 A local data source for Dory Desktop on Apple Silicon. Collect Hacker News top stories, popular Bilibili videos, Bilibili search results and Zhihu trends. Sort and filter snapshots, export CSV or JSON and browse each snapshot in Explorer.
 
 [OpenCLI](https://github.com/jackwener/OpenCLI) 2.1.0 runs inside Dory Desktop. No global installation is needed. Bilibili and Zhihu use the built-in Chromium browser in updated Dory Desktop by default. Sign in in the site window, close it and collect again. Clear sign-in removes local site data for this connection. Only the optional External Chrome mode requires Browser Bridge. The publication window filters the retrieved video page locally.

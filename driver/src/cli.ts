@@ -20,7 +20,6 @@ export function run(
     args: string[],
     signal: AbortSignal,
     timeout = 20000,
-    endpoint?: string,
 ): Promise<{ status: number | null; stdout: string }> {
     signal.throwIfAborted();
     return new Promise((resolve, reject) => {
@@ -30,7 +29,6 @@ export function run(
             cwd: tmpdir(),
             env: {
                 HOME: homedir(),
-                ...(endpoint ? { OPENCLI_CDP_ENDPOINT: endpoint } : {}),
                 TMPDIR: tmpdir(),
                 LANG: 'en_US.UTF-8',
                 PATH: '/usr/bin:/bin:/usr/sbin:/sbin',
@@ -111,10 +109,13 @@ export async function execute(request: RequestSpec, signal: AbortSignal, endpoin
     const deadline = AbortSignal.timeout(20000);
     const operation = AbortSignal.any([deadline, signal]);
     try {
+        if (endpoint) {
+            const { collectEmbedded } = await import('./browser.ts');
+            return await collectEmbedded(request, cliEntry(), endpoint, operation);
+        }
         const { file } = await detect(operation);
-        return decode(await run(process.execPath, cliArgs(file, ...argv(request)), operation, 20000, endpoint));
+        return decode(await run(process.execPath, cliArgs(file, ...argv(request)), operation, 20000));
     } catch (error) {
-        if (endpoint && error instanceof FailureCode && error.code === 'bridge') throw new FailureCode('embeddedFailed');
         if (deadline.aborted) throw new FailureCode('timeout');
         throw error;
     }

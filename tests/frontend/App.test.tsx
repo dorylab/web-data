@@ -125,3 +125,23 @@ test('uses Dory by default, prompts for login, requires confirmation to clear an
     expect(invoke).toHaveBeenCalledWith('collect', expect.objectContaining({ mode: 'chrome' }), expect.anything());
     await screen.findByText(/Sign in on the site in Chrome/);
 });
+
+test('an unavailable host does not fall back to external Chrome for browser collections', async () => {
+    invoke.mockImplementation(async (method: string) => {
+        if (method === 'listSnapshots') return { ok: true, data: { items: [], skipped: 0 } };
+        if (method === 'browserSession') return { ok: true, data: { available: false } };
+        return { ok: true, data: { version: '2.1.0', bridge: false, demo: false } };
+    });
+    const user = userEvent.setup();
+    render(
+        <DoryProvider>
+            <App />
+        </DoryProvider>,
+    );
+    await screen.findByText(/Update Dory Desktop/);
+    expect(screen.getByRole('button', { name: 'Collect' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Trending' }));
+    expect(screen.queryByRole('button', { name: 'Collect' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
+    expect(invoke.mock.calls.some(([method]) => method === 'collect' || method === 'collectWithBrowser')).toBe(false);
+});

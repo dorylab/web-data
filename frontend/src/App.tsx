@@ -142,10 +142,14 @@ function Workspace({ items }: { items: Summary[] }) {
     const [mode, setMode] = useState<'embedded' | 'chrome'>('embedded');
     const [confirmClear, setConfirmClear] = useState(false);
     const embedded = mode === 'embedded';
+    const supportsBrowser =
+        context.capabilities.includes('data.scan') &&
+        context.methods.includes('browserSession') &&
+        context.methods.includes('collectWithBrowser');
     const service = useQuery({
         queryKey: ['browserSession'],
         queryFn: ({ signal }) => invoke<{ available: boolean }>('browserSession', { action: 'status' }, signal),
-        enabled: embedded && context.methods.includes('browserSession'),
+        enabled: embedded && supportsBrowser,
         staleTime: Infinity,
     });
     const session = useMutation({
@@ -196,11 +200,14 @@ function Workspace({ items }: { items: Summary[] }) {
     const form = useRef<HTMLFormElement>(null);
     // Sandboxed Dory frames disallow native form submission.
     function start() {
-        if (canCollect && !busy && form.current?.reportValidity()) collect.mutate(request);
+        if (canCollect(request) && !busy && form.current?.reportValidity()) collect.mutate(request);
     }
     const pending = collect.isPending;
     const busy = pending || session.isPending;
-    const canCollect = context.methods.includes('collect');
+    function canCollect(spec: RequestSpec) {
+        if (!embedded || !adapters[spec.operation].browser) return context.methods.includes('collect');
+        return supportsBrowser && (env.data?.demo || service.data?.available);
+    }
     function resetBrowser() {
         session.reset();
         collect.reset();
@@ -306,7 +313,7 @@ function Workspace({ items }: { items: Summary[] }) {
                                 aria-label={t.refresh}
                                 onClick={() => {
                                     void env.refetch();
-                                    if (embedded && context.methods.includes('browserSession')) void service.refetch();
+                                    if (embedded && supportsBrowser) void service.refetch();
                                 }}
                                 disabled={env.isFetching}
                             >
@@ -342,7 +349,7 @@ function Workspace({ items }: { items: Summary[] }) {
                         {session.variables.action === 'clear' ? t.cleared : t.closeLogin}
                     </div>
                 )}
-                {!history && embedded && adapter.browser && service.data?.available && !env.data?.demo && (
+                {!history && embedded && adapter.browser && supportsBrowser && service.data?.available && !env.data?.demo && (
                     <div className="session">
                         {confirmClear ? (
                             <>
@@ -383,7 +390,7 @@ function Workspace({ items }: { items: Summary[] }) {
                                     {t.open}
                                     <ArrowUpRight />
                                 </Button>
-                                {canCollect && (
+                                {canCollect(item.request) && (
                                     <Button variant="outline" disabled={busy} onClick={() => collect.mutate(item.request)}>
                                         <RefreshCw />
                                         {t.repeat}
@@ -415,7 +422,7 @@ function Workspace({ items }: { items: Summary[] }) {
                                     }}
                                 />
                             </fieldset>
-                            {canCollect &&
+                            {canCollect(request) &&
                                 (pending ? (
                                     <Button key="stop" variant="outline" onClick={() => controller.current?.abort()}>
                                         <Square />

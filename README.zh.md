@@ -2,6 +2,8 @@
 
 [English](README.md) · 简体中文 · [日本語](README.ja.md) · [Español](README.es.md)
 
+0.3.1 需要支持 `driver.browserSites` 的 Dory Desktop，请先升级宿主，再安装插件。每次打开工作台后，首次对某个站点使用内置浏览器时，Dory 会列出允许访问的地址并请求授权。拒绝后不会自动改用 Chrome。升级后可能需要重新登录网站，已有连接和快照格式不变。
+
 适用于 Apple Silicon Mac 的 Dory Desktop 本地数据源插件。通过本机 [OpenCLI](https://github.com/jackwener/OpenCLI) 手动采集数据，每次成功采集生成独立快照。
 
 ## 安装和使用
@@ -55,4 +57,4 @@ npm run package -- --target desktop
 npm run test:package
 ```
 
-新增站点时更新 shared/model.ts 中的操作定义、驱动的参数校验和命令映射、前端四语文字以及样例测试。请先阅读 [AGENTS.md](AGENTS.md)。
+新增浏览器站点时，在 `dory.manifest.json` 的 `driver.browserSites` 中声明站点 ID、主页、登录页和需要访问的精确 HTTPS 来源。更新 `shared/model.ts` 的操作定义、驱动的参数校验和命令映射、前端四语文字及样例测试。内置采集使用 `driver/src/browser.ts`，仅接受宿主为当前站点授权的单次通道。升级 OpenCLI 时需重新检查命令路径、页面请求及登录状态的判断，并运行 `npm run test:package`。请先阅读 [AGENTS.md](AGENTS.md)。

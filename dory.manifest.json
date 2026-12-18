@@ -3,7 +3,7 @@
     "apiVersion": 1,
     "id": "local.opencli-studio",
     "name": "OpenCLI Studio",
-    "version": "0.3.0",
+    "version": "0.3.1",
     "publisher": "local",
     "type": "datasource",
     "driver": {
@@ -29,6 +29,44 @@
             "exportSnapshot",
             "browserSession",
             "collectWithBrowser"
+        ],
+        "browserSites": [
+            {
+                "id": "bilibili",
+                "home": "https://www.bilibili.com/",
+                "login": "https://passport.bilibili.com/login",
+                "resourceOrigins": [
+                    "https://api.bilibili.com",
+                    "https://s1.hdslb.com",
+                    "https://s2.hdslb.com",
+                    "https://s3.hdslb.com",
+                    "https://i0.hdslb.com",
+                    "https://i1.hdslb.com",
+                    "https://i2.hdslb.com",
+                    "https://static.geetest.com",
+                    "https://api.geetest.com",
+                    "https://api.geevisit.com",
+                    "https://static.geevisit.com"
+                ]
+            },
+            {
+                "id": "zhihu",
+                "home": "https://www.zhihu.com/",
+                "login": "https://www.zhihu.com/signin",
+                "resourceOrigins": [
+                    "https://static.zhihu.com",
+                    "https://static.zhimg.com",
+                    "https://picx.zhimg.com",
+                    "https://pic1.zhimg.com",
+                    "https://pic2.zhimg.com",
+                    "https://pic3.zhimg.com",
+                    "https://pic4.zhimg.com",
+                    "https://static.geetest.com",
+                    "https://api.geetest.com",
+                    "https://api.geevisit.com",
+                    "https://static.geevisit.com"
+                ]
+            }
         ]
     },
     "ui": {

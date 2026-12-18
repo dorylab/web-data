@@ -45,7 +45,7 @@ export function normalize(request: RequestSpec, value: unknown, createdAt: strin
         // Keep only known adapter output, never CLI traces or error metadata.
         return Object.fromEntries(
             fields
-                .filter((k) => Object.hasOwn(row, k))
+                .filter((k) => Object.hasOwn(row, k) && row[k] !== undefined)
                 .map((k) => {
                     const v = row[k];
                     if (v !== null && !['string', 'number', 'boolean'].includes(typeof v)) throw new FailureCode('response');
