@@ -1,6 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Input, Select, Loading, EmptyState, useAppLocale, useDory, useDoryContext } from '@getdory/app-ui';
+import {
+    AppPage,
+    Dialog,
+    NavigationItem,
+    Toolbar,
+    Button,
+    Input,
+    Select,
+    Loading,
+    EmptyState,
+    useAppLocale,
+    useDory,
+    useDoryContext,
+} from '@getdory/app-ui';
 import {
     ArrowUpRight,
     ChevronRight,
@@ -26,6 +39,7 @@ import {
     type Site,
     type Environment,
     type HistoryPage,
+    type DataMode,
     type Operation,
     type RequestSpec,
     type Summary,
@@ -170,7 +184,7 @@ function Details({ item }: { item: Summary }) {
     );
 }
 
-function Workspace({ items }: { items: Summary[] }) {
+function Workspace({ items, sample, debugMode }: HistoryPage) {
     const client = useDory();
     const context = useDoryContext();
     const history = context.viewId === 'history';
@@ -209,7 +223,7 @@ function Workspace({ items }: { items: Summary[] }) {
     const [mode, setMode] = useState<'embedded' | 'chrome'>('embedded');
     const [confirmClear, setConfirmClear] = useState(false);
     const embedded = mode === 'embedded';
-    const showBrowser = history ? items.some((item) => adapters[item.request.operation].browser) : adapter.browser;
+    const showBrowser = !sample && (history ? items.some((item) => adapters[item.request.operation].browser) : adapter.browser);
     const envMode = showBrowser ? mode : 'public';
     const supportsBrowser =
         context.capabilities.includes('data.scan') &&
@@ -225,7 +239,7 @@ function Workspace({ items }: { items: Summary[] }) {
         mutationFn: (args: { action: 'login' | 'clear'; site: string }) => invoke<null>('browserSession', args),
     });
     const env = useQuery({
-        queryKey: ['environment', envMode],
+        queryKey: ['environment', debugMode, envMode],
         queryFn: ({ signal }) => invoke<Environment>('checkEnvironment', { mode: envMode }, signal),
         enabled: context.methods.includes('checkEnvironment'),
         staleTime: 60000,
@@ -234,16 +248,33 @@ function Workspace({ items }: { items: Summary[] }) {
         mutationFn: ({ view, table }: { view: string; table?: string }) =>
             client.workspace.openView({ view, params: table ? { table } : undefined }),
     });
+    const changeMode = useMutation({
+        mutationFn: async (mode: DataMode) => {
+            await cache.cancelQueries({ queryKey: ['history'] });
+            return invoke<HistoryPage>('setDataMode', { mode });
+        },
+        onSuccess: (data) => {
+            setChosen(undefined);
+            setDraft(request);
+            resetBrowser();
+            setMode('embedded');
+            cache.setQueryData(['history'], data);
+            cache.removeQueries({ queryKey: ['snapshot'], type: 'inactive' });
+        },
+        onError: () => void cache.invalidateQueries({ queryKey: ['history'] }),
+    });
     const collect = useMutation({
         mutationFn: (spec: RequestSpec) => {
             controller.current = new AbortController();
             session.reset();
             setConfirmClear(false);
             const source = adapters[spec.operation];
+            const args = debugMode ? { ...spec, dataMode: debugMode } : spec;
+            if (sample) return invoke<Summary>('collect', args, controller.current.signal);
             if (embedded && source.browser) {
-                return invoke<Summary>('collectWithBrowser', { ...spec, site: source.site }, controller.current.signal);
+                return invoke<Summary>('collectWithBrowser', { ...args, site: source.site }, controller.current.signal);
             }
-            return invoke<Summary>('collect', source.browser ? { ...spec, mode } : spec, controller.current.signal);
+            return invoke<Summary>('collect', source.browser ? { ...args, mode } : args, controller.current.signal);
         },
         onError: (error, spec) => {
             const source = adapters[spec.operation];
@@ -255,6 +286,7 @@ function Workspace({ items }: { items: Summary[] }) {
             setChosen(item);
             setDraft(item.request);
             cache.setQueryData<HistoryPage>(['history'], (prev) => ({
+                ...prev,
                 items: [item, ...(prev?.items ?? [])],
                 skipped: prev?.skipped ?? 0,
             }));
@@ -272,9 +304,9 @@ function Workspace({ items }: { items: Summary[] }) {
         if (canCollect(request) && !busy && form.current?.reportValidity()) collect.mutate(request);
     }
     const pending = collect.isPending;
-    const busy = pending || session.isPending;
+    const busy = pending || session.isPending || changeMode.isPending || nav.isPending;
     function canCollect(spec: RequestSpec) {
-        if (!embedded || !adapters[spec.operation].browser) return context.methods.includes('collect');
+        if (sample || !embedded || !adapters[spec.operation].browser) return context.methods.includes('collect');
         return supportsBrowser && (env.data?.demo || service.data?.available);
     }
     function resetBrowser() {
@@ -305,16 +337,18 @@ function Workspace({ items }: { items: Summary[] }) {
                   : embedded
                     ? service.data?.available
                         ? t.ready
-                        : t.upgradeHost
+                        : debugMode
+                          ? t.builtin
+                          : t.upgradeHost
                     : env.data?.bridge
                       ? t.connected
                       : env.data?.bridge === false
                         ? t.bridge
                         : t.unknown;
-    const alert = session.error ?? collect.error ?? nav.error;
+    const alert = changeMode.error ?? session.error ?? collect.error ?? nav.error;
     const message = alert && embedded && errorKey(alert) === 'login' ? t.loginNeeded : alert ? t[errorKey(alert)] : null;
     return (
-        <main className="studio">
+        <div className="studio">
             <aside>
                 <div className="brand">
                     <SquareTerminal size={22} />
@@ -335,7 +369,7 @@ function Workspace({ items }: { items: Summary[] }) {
                                 return (
                                     <section key={site} ref={active ? activeSection : undefined}>
                                         <h2>
-                                            <button
+                                            <NavigationItem
                                                 type="button"
                                                 className="site-toggle"
                                                 aria-expanded={expanded}
@@ -347,11 +381,11 @@ function Workspace({ items }: { items: Summary[] }) {
                                             >
                                                 <ChevronRight aria-hidden="true" />
                                                 {t[site]}
-                                            </button>
+                                            </NavigationItem>
                                         </h2>
                                         {expanded &&
                                             actions.map((key) => (
-                                                <button
+                                                <NavigationItem
                                                     className="item"
                                                     type="button"
                                                     aria-pressed={key === op}
@@ -361,14 +395,14 @@ function Workspace({ items }: { items: Summary[] }) {
                                                 >
                                                     {adapters[key].command === 'search' ? <Search /> : <TrendingUp />}
                                                     {t[key]}
-                                                </button>
+                                                </NavigationItem>
                                             ))}
                                     </section>
                                 );
                             })}
                         </div>
                     )}
-                    <button
+                    <NavigationItem
                         className="item history"
                         type="button"
                         aria-pressed={history}
@@ -378,9 +412,9 @@ function Workspace({ items }: { items: Summary[] }) {
                         <History />
                         {t.history}
                         <span>{items.length.toLocaleString(locale)}</span>
-                    </button>
+                    </NavigationItem>
                 </nav>
-                {context.methods.includes('checkEnvironment') && (
+                {!sample && context.methods.includes('checkEnvironment') && (
                     <div className="environment">
                         {showBrowser && (
                             <label className="browser-mode">
@@ -402,8 +436,9 @@ function Workspace({ items }: { items: Summary[] }) {
                             <span title="OpenCLI">
                                 {t.engine} {env.data?.version}
                             </span>
-                            <button
-                                type="button"
+                            <Button
+                                size="icon"
+                                variant="ghost"
                                 title={t.refresh}
                                 aria-label={t.refresh}
                                 onClick={() => {
@@ -413,58 +448,85 @@ function Workspace({ items }: { items: Summary[] }) {
                                 disabled={env.isFetching}
                             >
                                 <RefreshCw className={env.isFetching ? 'spin' : ''} />
-                            </button>
+                            </Button>
                         </div>
                         <small role="status">{envMessage}</small>
                     </div>
                 )}
             </aside>
-            <article>
-                <header>
-                    <h1>
-                        {history ? (
-                            t.history
-                        ) : (
-                            <>
-                                {t[adapter.site]} <ChevronRight />
-                                {t[op]}
-                            </>
+            <AppPage
+                title={
+                    history ? (
+                        t.history
+                    ) : (
+                        <>
+                            {t[adapter.site]} <ChevronRight /> {t[op]}
+                        </>
+                    )
+                }
+                actions={
+                    <Toolbar>
+                        {!history && !sample && (
+                            <span className="source">
+                                {adapter.browser ? <Monitor /> : <Globe2 />}
+                                {adapter.browser ? (embedded ? t.builtin : t.chrome) : t.public}
+                            </span>
                         )}
-                    </h1>
-                    {!history && (
-                        <span className="source">
-                            {adapter.browser ? <Monitor /> : <Globe2 />}
-                            {adapter.browser ? (embedded ? t.builtin : t.chrome) : t.public}
-                        </span>
-                    )}
-                </header>
+                        {debugMode && context.methods.includes('setDataMode') ? (
+                            <Select
+                                aria-label={t.dataMode}
+                                disabled={busy}
+                                value={debugMode}
+                                onValueChange={(value) => {
+                                    if (value === 'live' || value === 'sample') changeMode.mutate(value);
+                                }}
+                            >
+                                <option value="sample">{t.demo}</option>
+                                <option value="live">{t.live}</option>
+                            </Select>
+                        ) : (
+                            sample && <span className="source">{t.demo}</span>
+                        )}
+                    </Toolbar>
+                }
+            >
+                {(sample || debugMode) && (
+                    <div className="progress" role="status">
+                        {changeMode.isPending ? t.loading : sample ? t.sampleHint : t.liveHint}
+                    </div>
+                )}
+                {debugMode === 'live' && showBrowser && embedded && !service.isPending && !service.data?.available && (
+                    <div className="session">
+                        <span>{t.debugChrome}</span>
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => {
+                                resetBrowser();
+                                setMode('chrome');
+                            }}
+                        >
+                            {t.chrome}
+                        </Button>
+                    </div>
+                )}
                 {message && <div role="alert">{message}</div>}
                 {session.isSuccess && (
                     <div className="progress" role="status">
                         {session.variables.action === 'clear' ? t.cleared : t.closeLogin}
                     </div>
                 )}
-                {!history && embedded && adapter.browser && supportsBrowser && service.data?.available && !env.data?.demo && (
-                    <div className="session">
-                        {confirmClear ? (
-                            <>
-                                <span>{t.resetConfirm}</span>
-                                <Button variant="outline" onClick={() => setConfirmClear(false)}>
-                                    {t.cancel}
-                                </Button>
-                                <Button onClick={() => manage('clear')}>{t.resetLogin}</Button>
-                            </>
-                        ) : (
-                            <>
-                                <Button variant="outline" disabled={busy} onClick={() => manage('login')}>
-                                    {t.signIn}
-                                </Button>
-                                <Button variant="outline" disabled={busy} onClick={() => setConfirmClear(true)}>
-                                    {t.resetLogin}
-                                </Button>
-                            </>
-                        )}
-                    </div>
+                {confirmClear && (
+                    <Dialog title={t.resetLogin} closeLabel={t.cancel} onClose={() => setConfirmClear(false)}>
+                        <p>{t.resetConfirm}</p>
+                        <Toolbar>
+                            <Button variant="outline" onClick={() => setConfirmClear(false)}>
+                                {t.cancel}
+                            </Button>
+                            <Button onClick={() => manage('clear')}>{t.resetLogin}</Button>
+                        </Toolbar>
+                    </Dialog>
                 )}
                 {history ? (
                     <section className="archive">
@@ -488,7 +550,7 @@ function Workspace({ items }: { items: Summary[] }) {
                                 {canCollect(item.request) && (
                                     <Button variant="outline" disabled={busy} onClick={() => collect.mutate(item.request)}>
                                         <RefreshCw />
-                                        {t.repeat}
+                                        {sample ? t.loadSample : t.repeat}
                                     </Button>
                                 )}
                             </div>
@@ -519,49 +581,62 @@ function Workspace({ items }: { items: Summary[] }) {
                             </fieldset>
                             {canCollect(request) &&
                                 (pending ? (
-                                    <Button key="stop" variant="outline" onClick={() => controller.current?.abort()}>
+                                    <Button size="sm" key="stop" variant="outline" onClick={() => controller.current?.abort()}>
                                         <Square />
                                         {t.cancel}
                                     </Button>
                                 ) : (
-                                    <Button key="start" disabled={busy} onClick={start}>
+                                    <Button size="sm" key="start" disabled={busy} onClick={start}>
                                         <Play />
-                                        {t.start}
+                                        {sample ? t.loadSample : t.start}
                                     </Button>
                                 ))}
+                            {!sample && embedded && adapter.browser && supportsBrowser && service.data?.available && !env.data?.demo && (
+                                <div className="session-actions">
+                                    <Button size="sm" variant="outline" disabled={busy} onClick={() => manage('login')}>
+                                        {t.signIn}
+                                    </Button>
+                                    <Button size="sm" variant="ghost" disabled={busy} onClick={() => setConfirmClear(true)}>
+                                        {t.resetLogin}
+                                    </Button>
+                                </div>
+                            )}
                         </form>
-                        {pending && (
-                            <div className="progress" role="status">
-                                <RefreshCw className="spin" />
-                                {t.collecting}
-                            </div>
-                        )}
+                        {pending && <Loading inline>{t.collecting}</Loading>}
                         {selected ? (
                             <section className="output">
                                 <div className="summary">
                                     <h2>{t.results}</h2>
+                                    <span>
+                                        {selected.count.toLocaleString(locale)} {t.rows}
+                                    </span>
                                     <Details item={selected} />
-                                    {!env.data?.demo &&
+                                    {!sample &&
+                                        !env.data?.demo &&
                                         context.capabilities.includes('catalog.list') &&
                                         context.capabilities.includes('schema.read') && (
-                                            <button type="button" onClick={() => nav.mutate({ view: 'dory.explorer', table: selected.id })}>
+                                            <Button
+                                                size="sm"
+                                                variant="ghost"
+                                                onClick={() => nav.mutate({ view: 'dory.explorer', table: selected.id })}
+                                            >
                                                 {t.inspect}
                                                 <ArrowUpRight />
-                                            </button>
+                                            </Button>
                                         )}
                                 </div>
-                                <Results key={selected.id} item={selected} />
+                                <Results key={selected.id} item={selected} preview={!!sample || !!debugMode} />
                             </section>
                         ) : (
                             <EmptyState>
                                 <Database />
-                                {t.empty}
+                                {sample ? t.sampleEmpty : t.empty}
                             </EmptyState>
                         )}
                     </>
                 )}
-            </article>
-        </main>
+            </AppPage>
+        </div>
     );
 }
 
@@ -591,7 +666,7 @@ export default function App() {
                     {t.skipped} ({history.data.skipped.toLocaleString(context.locale)})
                 </div>
             )}
-            <Workspace items={history.data.items} />
+            <Workspace {...history.data} />
         </>
     );
 }

@@ -4,7 +4,7 @@
 
 Dory 的 OpenCLI 插件现已更名为 Web Data，仍使用 OpenCLI 采集数据。原地升级即可保留已有连接和快照。
 
-0.4.1 需要支持 `driver.browserSites` 的 Dory Desktop，请先升级宿主，再安装插件。每次打开工作台后，首次对某个站点使用内置浏览器时，Dory 会列出允许访问的地址并请求授权。拒绝后不会自动改用 Chrome。升级后可能需要重新登录网站，已有连接和快照格式不变。
+0.5.0 需要支持 `driver.browserSites` 的 Dory Desktop，请先升级宿主，再安装插件。每次打开工作台后，首次对某个站点使用内置浏览器时，Dory 会列出允许访问的地址并请求授权。拒绝后不会自动改用 Chrome。升级后可能需要重新登录网站，已有连接和快照格式不变。
 
 没有指定快照时，中文界面默认选中哔哩哔哩热门视频，并将哔哩哔哩、知乎、掘金和 V2EX 排在前面。其他语言默认选中 GitHub Trending 热门仓库。仍可手动切换来源或打开历史快照。只有点击采集或按回车确认才会发起请求。
 
@@ -49,6 +49,10 @@ Dory 的 OpenCLI 插件现已更名为 Web Data，仍使用 OpenCLI 采集数据
 - 仅支持 Desktop 手动采集。无自托管、定时任务或自动翻页。数据库写入由 Dory 在用户确认后执行。
 
 ## 本地开发
+
+在项目目录执行 `npm ci`，然后运行 `npm run dev -- --desktop --channel beta --locale zh`。在 Dory Beta 中确认项目路径，右上角可切换「样例数据」和「真实采集」。默认只读离线样例，链接是占位地址。选择「真实采集」后再点击「开始采集」才会请求网站。切换时保留参数，分别显示两套历史。调试时使用内置浏览器需要支持该功能的新版 Desktop，旧版 Beta 可明确选择「外部 Chrome」并安装 Browser Bridge。公开来源无需浏览器。
+
+默认调试目录是 `fixtures/data/opencli-studio/`，真实快照和导出文件单独存放在其中的 `live/`。如需指定其他目录，可追加 `--directory /path/to/existing-folder`，此时默认真实采集，样例存放在该目录的 `opencli-studio/sample/`。按 Ctrl+C 停止。浏览器预览只提供样例，安装后的数据源只提供真实采集。
 
 使用 Node.js 24 和 npm，Dory SDK 与构建工具已固定在 vendor 目录。
 

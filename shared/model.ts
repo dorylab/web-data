@@ -201,7 +201,8 @@ export function defaults(operation: Operation): RequestSpec {
 }
 export type RecordRow = Record<string, unknown>;
 export type Summary = { id: string; createdAt: string; request: RequestSpec; count: number; columns: string[] };
-export type HistoryPage = { items: Summary[]; skipped: number };
+export type DataMode = 'sample' | 'live';
+export type HistoryPage = { items: Summary[]; skipped: number; debugMode?: DataMode; sample?: boolean };
 export type Environment = { version: string | null; bridge: boolean | null; demo: boolean };
 export type Failure =
     | 'invalid'

@@ -215,3 +215,40 @@ test('public operations pass only declared arguments and keep search terms insid
     expect(() => normalize(defaults('github-trending-repos'), [{ title: 'unexpected' }], '')).toThrow('response');
     expect(() => normalize(defaults('producthunt-today'), [{ name: 'demo', author: {} }], '')).toThrow('response');
 });
+
+test('only Desktop dev switches modes, separates snapshots and rejects stale collection requests', async () => {
+    await writeFile(join(directory, 'samples.json'), JSON.stringify(samples));
+    const setMode = vi.fn();
+    const development = { sampleDirectory: directory, mode: 'sample' as const, setMode };
+    const db = await open({ directory, development }, signal);
+    const args = defaults('zhihu-hot');
+    const invoke = (method: string, params: Record<string, unknown> = {}) => db.invoke!({ method, args: params }, signal);
+    const execute = vi.spyOn(cli, 'execute').mockResolvedValue(
+        Array.from({ length: 20 }, (_, i) => ({
+            rank: i + 1,
+            title: 'Question ' + i,
+            url: 'https://www.zhihu.com/question/' + (100 + i),
+        })),
+    );
+    expect(await invoke('collect', { ...args, dataMode: 'sample' })).toMatchObject({ ok: true, data: { count: 3 } });
+    const [sample] = await db.listTables!({}, signal);
+    expect(await invoke('setDataMode', { mode: 'live' })).toMatchObject({ ok: true, data: { debugMode: 'live', items: [] } });
+    expect(setMode).toHaveBeenCalledWith('live');
+    await expect(db.scan!({ table: sample, offset: 0, limit: 50 }, signal)).rejects.toThrow();
+    expect(await invoke('collect', { ...args, mode: 'chrome', dataMode: 'sample' })).toMatchObject({ ok: false, error: 'invalid' });
+    expect(execute).not.toHaveBeenCalled();
+    expect(await invoke('collect', { ...args, mode: 'chrome', dataMode: 'live' })).toMatchObject({ ok: true, data: { count: 20 } });
+    const [live] = await db.listTables!({}, signal);
+    const page = await db.scan!({ table: live, offset: 0, limit: 50 }, signal);
+    expect(page.rows[0].url).toBe('https://www.zhihu.com/question/100');
+    expect(await invoke('setDataMode', { mode: 'sample' })).toMatchObject({
+        ok: true,
+        data: { debugMode: 'sample', items: [{ id: sample }] },
+    });
+    await expect(db.scan!({ table: live, offset: 0, limit: 50 }, signal)).rejects.toThrow();
+    expect(await invoke('setDataMode', { mode: 'other' })).toMatchObject({ ok: false, error: 'invalid' });
+    await db.close();
+    const installed = await open({ directory }, signal);
+    expect(await installed.invoke!({ method: 'setDataMode', args: { mode: 'live' } }, signal)).toEqual({ ok: false, error: 'invalid' });
+    await installed.close();
+});

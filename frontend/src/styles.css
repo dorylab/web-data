@@ -1,15 +1,9 @@
 body {
     margin: 0;
 }
-.dory-root {
-    --line: var(--border, color-mix(in srgb, CanvasText 14%, transparent));
-    --secondary-text: var(--muted-foreground, color-mix(in srgb, CanvasText 68%, transparent));
-    --subtle: var(--muted, color-mix(in srgb, CanvasText 5%, Canvas));
-    --curve: var(--radius, 6px);
-}
 .studio {
     display: grid;
-    grid-template-columns: 205px minmax(0, 1fr);
+    grid-template-columns: 220px minmax(0, 1fr);
     height: 100dvh;
     font-variant-numeric: tabular-nums;
 }
@@ -19,27 +13,9 @@ body {
     flex: none;
     stroke-width: 1.8;
 }
-.studio button:not(.dory-button) {
-    font: inherit;
-    color: inherit;
-    background: none;
-    cursor: pointer;
-    border: 0;
-    padding: 0;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-}
-.studio button:focus-visible {
-    outline: 2px solid var(--ring, Highlight);
-    outline-offset: 2px;
-}
-.studio button:disabled {
-    cursor: default;
-}
 .studio aside {
-    background: color-mix(in srgb, var(--subtle) 55%, var(--background, Canvas));
-    border-right: 1px solid var(--line);
+    background: var(--sidebar);
+    border-right: 1px solid var(--border);
     display: flex;
     flex-direction: column;
     overflow: auto;
@@ -50,10 +26,8 @@ body {
 .environment > div,
 .source,
 .summary,
-.tools,
 .export,
 .progress,
-.studio footer,
 .studio h1 {
     display: flex;
     align-items: center;
@@ -63,7 +37,7 @@ body {
 .studio header {
     padding: 0 22px;
     min-height: 62px;
-    border-bottom: 1px solid var(--line);
+    border-bottom: 1px solid var(--border);
 }
 .brand {
     font-size: 15px;
@@ -86,20 +60,10 @@ body {
     min-height: 0;
     padding: 3px;
 }
-.studio nav button.site-toggle {
-    width: 100%;
-    gap: 7px;
-    padding: 9px 4px;
-    font-size: 13px;
-    border-radius: var(--curve);
-}
-.studio nav button.site-toggle:hover {
-    background: var(--subtle);
-}
 .site-toggle svg {
     width: 14px;
     height: 14px;
-    color: var(--secondary-text);
+    color: var(--muted-foreground);
 }
 .site-toggle[aria-expanded='true'] svg {
     transform: rotate(90deg);
@@ -129,36 +93,27 @@ body {
 }
 .studio nav h2 {
     font-size: 12px;
-    color: var(--secondary-text);
+    color: var(--muted-foreground);
     margin: 0;
     letter-spacing: 0.015em;
 }
-.studio nav .item {
-    width: 100%;
-    padding: 8px 10px;
-    gap: 10px;
-    border-radius: var(--curve);
-    font-size: 13px;
+.studio .dory-nav-item {
+    font-size: var(--text-sm);
 }
-.studio nav .item:hover,
-.studio nav .item[aria-pressed='true'] {
-    background: var(--accent, color-mix(in srgb, CanvasText 9%, transparent));
-}
-.studio nav .item[aria-pressed='true'] {
-    font-weight: 600;
-    color: var(--accent-foreground, CanvasText);
+.studio .site-toggle {
+    font-weight: var(--font-weight-medium);
 }
 .studio nav .history {
     margin-top: auto;
 }
 .history span {
     margin-left: auto;
-    color: var(--secondary-text);
+    color: var(--muted-foreground);
     font-size: 12px;
 }
 .environment {
     padding: 14px 18px;
-    border-top: 1px solid var(--line);
+    border-top: 1px solid var(--border);
     font-size: 13px;
     font-weight: 550;
 }
@@ -166,6 +121,13 @@ body {
     display: grid;
     gap: 6px;
     margin-bottom: 14px;
+}
+.session-actions {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
 }
 .session {
     display: flex;
@@ -183,7 +145,7 @@ body {
 }
 .environment > div,
 .studio header,
-.tools {
+.output > .dory-toolbar {
     justify-content: space-between;
 }
 .environment svg,
@@ -192,7 +154,9 @@ body {
     width: 14px;
     height: 14px;
 }
-.studio article {
+.studio .dory-page {
+    padding: 0;
+    gap: 0;
     min-width: 0;
     display: flex;
     flex-direction: column;
@@ -201,24 +165,36 @@ body {
 .studio header {
     flex-wrap: wrap;
 }
+.studio .dory-page > header {
+    gap: 8px;
+    padding-block: 10px;
+}
+.studio .dory-table {
+    flex-shrink: 1;
+    min-height: 8rem;
+}
+.studio .dory-table td {
+    max-width: 20rem;
+}
+.studio .dory-page > .progress {
+    margin: 0;
+}
 .studio h1 {
-    font-size: 17px;
+    font-size: var(--text-base);
     letter-spacing: -0.02em;
 }
 .studio h1 svg,
 .source,
 .summary button,
-.studio footer,
 .entry > span,
 .details,
 .studio small,
 .progress {
-    color: var(--secondary-text);
+    color: var(--muted-foreground);
 }
 .source,
 .summary button,
 .details,
-.studio footer,
 .progress {
     font-size: 12px;
 }
@@ -233,8 +209,8 @@ body {
     gap: 12px;
 }
 .studio form {
-    padding: 18px 22px 20px;
-    border-bottom: 1px solid var(--line);
+    padding: 14px 22px 16px;
+    border-bottom: 1px solid var(--border);
 }
 .studio fieldset {
     border: 0;
@@ -248,14 +224,7 @@ body {
     font-weight: 500;
     font-size: 13px;
 }
-.studio .dory-input,
-.studio .dory-button {
-    min-height: 34px;
-    font-size: 13px;
-}
 .studio .dory-input {
-    font-weight: 400;
-    padding: 6px 10px;
     max-width: 100%;
 }
 .studio input[type='number'] {
@@ -267,17 +236,16 @@ body {
 }
 .output,
 .archive {
-    padding: 20px 22px;
-    min-height: 0;
+    padding: 16px 22px;
 }
 .output {
     display: flex;
     flex-direction: column;
-    gap: 14px;
-    flex: 1;
+    gap: 12px;
+    flex: 1 1 auto;
+    min-height: 19rem;
 }
 .summary,
-.tools,
 .export {
     flex-wrap: wrap;
     gap: 8px;
@@ -288,7 +256,7 @@ body {
 }
 .studio .summary button {
     margin-left: auto;
-    color: var(--secondary-text);
+    color: var(--muted-foreground);
 }
 .summary button:hover {
     text-decoration: underline;
@@ -307,7 +275,7 @@ body {
 .filter svg {
     position: absolute;
     left: 10px;
-    color: var(--secondary-text);
+    color: var(--muted-foreground);
 }
 .filter .dory-input {
     padding-left: 32px;
@@ -316,41 +284,12 @@ body {
 .saved {
     overflow-wrap: anywhere;
 }
-.studio .dory-table {
-    border-color: var(--line);
-    min-height: 92px;
-}
-.studio .dory-table th,
-.studio .dory-table td {
-    padding: 8px 13px;
-    max-width: 17rem;
-}
-.studio .dory-table th {
-    background: var(--subtle);
-    color: var(--secondary-text);
-}
-.studio th svg {
-    opacity: 0.55;
-}
-.studio th[aria-sort]:not([aria-sort='none']) svg {
-    opacity: 1;
-}
 .studio .dory-table td[data-field='title'] {
     max-width: 30rem;
     font-weight: 500;
 }
 .studio .dory-table td[data-field='rank'] {
-    color: var(--secondary-text);
-}
-.studio footer {
-    gap: 6px;
-}
-.studio footer span:first-child {
-    margin-right: auto;
-}
-.studio footer .dory-button {
-    min-height: 28px;
-    padding: 4px 6px;
+    color: var(--muted-foreground);
 }
 .studio .dory-status {
     margin: auto;
@@ -367,7 +306,7 @@ body {
     padding: 14px 0;
     gap: 14px;
     flex-wrap: wrap;
-    border-bottom: 1px solid var(--line);
+    border-bottom: 1px solid var(--border);
 }
 .entry > div {
     display: grid;
@@ -384,7 +323,7 @@ body {
 .dory-root [role='alert'],
 .progress {
     padding: 10px 22px;
-    background: var(--subtle);
+    background: var(--muted);
     font-size: 13px;
 }
 .dory-root [role='alert'] {
@@ -407,12 +346,14 @@ body {
         overflow: auto;
     }
     .studio aside,
-    .studio article {
+    .studio .dory-page {
+        flex-shrink: 0;
+        height: auto;
         overflow: visible;
     }
     .studio aside {
         border: 0;
-        border-bottom: 1px solid var(--line);
+        border-bottom: 1px solid var(--border);
     }
     .brand {
         min-height: 44px;
@@ -433,7 +374,11 @@ body {
     .studio nav .site-list .item {
         padding: 6px 8px;
     }
+    .session-actions {
+        margin-left: 0;
+    }
     .studio nav section {
+        flex: none;
         white-space: nowrap;
     }
     .studio nav .item {
@@ -442,6 +387,12 @@ body {
     }
     .studio nav h2 {
         margin-top: 0;
+    }
+    .studio .dory-nav-item {
+        font-size: var(--text-sm);
+    }
+    .studio .site-toggle {
+        font-weight: var(--font-weight-medium);
     }
     .studio nav .history {
         margin: 0;

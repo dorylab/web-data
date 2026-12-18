@@ -4,7 +4,7 @@ English · [简体中文](README.zh.md) · [日本語](README.ja.md) · [Españo
 
 Web Data is the new name of the OpenCLI plugin for Dory. Upgrade in place to keep connections and snapshots. The bundled collection engine is still OpenCLI.
 
-Version 0.4.1 requires Dory Desktop with support for `driver.browserSites`. Upgrade Dory before installing the plugin. The first browser action for each site in a workspace session asks for consent. Declining does not switch to Chrome. You may need to sign in again after upgrading. Existing connections and snapshots use the same identifiers and format.
+Version 0.5.0 requires Dory Desktop with support for `driver.browserSites`. Upgrade Dory before installing the plugin. The first browser action for each site in a workspace session asks for consent. Declining does not switch to Chrome. You may need to sign in again after upgrading. Existing connections and snapshots use the same identifiers and format.
 
 The Chinese interface lists Bilibili, Zhihu, Juejin and V2EX first and defaults to popular Bilibili videos. Other languages default to GitHub Trending. A selected snapshot takes priority. Opening the workspace does not start collection.
 
@@ -26,3 +26,5 @@ On updated Desktop builds, choose Save to… for a CSV or JSON file, the import 
 Install the unsigned .doryapp in App Center, allow the trusted native driver and select a writable local APFS directory. Snapshots and exports under opencli-studio contain unencrypted search terms and results. The driver runs with your operating system permissions. Review [AGENTS.md](AGENTS.md) before development.
 
 With Node 24, run `npm ci` and `npm run preview` to try sample data. Stop with Ctrl+C. Run `npm test`, `npm run check`, then `npm run package -- --target desktop` to create the local package in dist. Run `npm run test:package` to exercise the bundled CLI with synthetic responses.
+
+Run `npm ci` and `npm run dev -- --desktop --channel beta`. Approve the project in Dory Beta and choose Sample data or Live collection in the header. Sample links are placeholders. Select Collect to fetch from the site. Live snapshots and exports are separate in `fixtures/data/opencli-studio/live/`. For a custom directory, append `--directory /path/to/existing-folder` to start live. Use a Desktop build with browser support in development, or select external Chrome with Browser Bridge. Browser preview uses samples only. Installed connections use live data.

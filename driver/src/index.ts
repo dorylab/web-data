@@ -8,23 +8,33 @@ import { Store } from './storage.ts';
 
 const features: Features = {
     capabilities: ['catalog.list', 'schema.read', 'data.scan'],
-    methods: ['checkEnvironment', 'collect', 'listSnapshots', 'exportSnapshot', 'browserSession', 'collectWithBrowser'],
+    methods: ['checkEnvironment', 'collect', 'listSnapshots', 'exportSnapshot', 'browserSession', 'collectWithBrowser', 'setDataMode'],
 };
 export const hello: AppDriver['hello'] = () => ({ protocolVersion: 1, ...features });
 export const test: AppDriver['test'] = async ({ directory }, signal) => {
     signal.throwIfAborted();
     await new Store(await realpath(directory)).verify();
 };
-export const open: AppDriver['open'] = async ({ directory }, signal) => {
+export const open: AppDriver['open'] = async ({ directory, development }, signal) => {
     const root = await realpath(directory);
-    const store = new Store(root);
+    const fixtures = development?.sampleDirectory ?? resolve('fixtures/data');
+    const defaultDirectory = root === fixtures;
+    let demo = development ? development.mode === 'sample' : defaultDirectory;
+    // Keep CLI-selected real directories and the existing fixture history intact.
+    // Only the alternate mode gets a subdirectory, never visible to browser preview.
+    function storage(sample: boolean) {
+        return new Store(root, sample === defaultDirectory ? undefined : sample ? 'sample' : 'live');
+    }
+    let store = storage(demo);
     await store.verify();
     signal.throwIfAborted();
-    const demo = root === resolve('fixtures/data');
+    async function history(source: Store, sample: boolean, signal: AbortSignal) {
+        return { ...(await source.history(signal)), sample, ...(development ? { debugMode: sample ? 'sample' : 'live' } : {}) };
+    }
     const lifetime = new AbortController();
     let running = false;
     async function sample(request: RequestSpec, signal: AbortSignal) {
-        const data = JSON.parse(await readFile(join(root, 'samples.json'), { encoding: 'utf8', signal }));
+        const data = JSON.parse(await readFile(join(fixtures, 'samples.json'), { encoding: 'utf8', signal }));
         const key = request.operation === 'bilibili-search' ? request.type : request.operation;
         return data[key];
     }
@@ -66,12 +76,31 @@ export const open: AppDriver['open'] = async ({ directory }, signal) => {
                             data: demo ? { version: null, bridge: null, demo: true } : await environment(signal, args.mode === 'chrome'),
                         };
                     case 'listSnapshots':
-                        return { ok: true, data: await store.history(signal) };
+                        return { ok: true, data: await history(store, demo, signal) };
+                    case 'setDataMode': {
+                        if (!development || (args.mode !== 'sample' && args.mode !== 'live')) throw new FailureCode('invalid');
+                        if (running) throw new FailureCode('busy');
+                        running = true;
+                        try {
+                            const sample = args.mode === 'sample';
+                            const next = storage(sample);
+                            await next.verify();
+                            const data = await history(next, sample, signal);
+                            signal.throwIfAborted();
+                            development.setMode(args.mode);
+                            store = next;
+                            demo = sample;
+                            return { ok: true, data };
+                        } finally {
+                            running = false;
+                        }
+                    }
                     case 'exportSnapshot':
                         return { ok: true, data: await store.export(args, signal) };
                     case 'collectWithBrowser':
                     case 'collect': {
                         if (running) throw new FailureCode('busy');
+                        if (development && args.dataMode !== (demo ? 'sample' : 'live')) throw new FailureCode('invalid');
                         const request = parseRequest(args);
                         const adapter = adapters[request.operation];
                         const embedded = method === 'collectWithBrowser';

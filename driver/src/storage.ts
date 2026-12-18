@@ -58,11 +58,14 @@ export function csv(columns: string[], rows: RecordRow[]) {
     );
 }
 export class Store {
-    constructor(readonly root: string) {}
+    constructor(
+        readonly root: string,
+        readonly partition?: 'live' | 'sample',
+    ) {}
     async folder(kind: 'snapshots' | 'exports', create: boolean) {
         let dir = this.root;
         if ((await realpath(dir)) !== dir) throw new FailureCode('storage');
-        for (const segment of ['opencli-studio', kind]) {
+        for (const segment of ['opencli-studio', ...(this.partition ? [this.partition] : []), kind]) {
             dir = join(dir, segment);
             if (create)
                 await mkdir(dir, { mode: 0o700 }).catch((e) => {
@@ -160,6 +163,6 @@ export class Store {
         const dir = await this.folder('exports', true);
         if (!dir) throw new FailureCode('storage');
         await atomic(dir, name, format === 'csv' ? csv(summary.columns, result) : JSON.stringify(result, null, 2), signal);
-        return { name, count: result.length };
+        return { name, count: result.length, ...(this.partition ? { folder: 'opencli-studio/' + this.partition + '/exports' } : {}) };
     }
 }

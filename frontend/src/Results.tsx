@@ -1,13 +1,24 @@
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Button, EmptyState, Input, Loading, Select, useAppLocale, useDory, useDoryContext } from '@getdory/app-ui';
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Download, Search } from 'lucide-react';
+import {
+    DataTable,
+    Pagination,
+    Toolbar,
+    Button,
+    EmptyState,
+    Input,
+    Loading,
+    Select,
+    useAppLocale,
+    useDory,
+    useDoryContext,
+} from '@getdory/app-ui';
+import { Download, Search } from 'lucide-react';
 import { displayedRows, type Sort, type Summary } from '../../shared/model.ts';
 import { errorKey, useInvoke } from './api';
 import { useText } from './text';
 
-const size = 10;
-export default function Results({ item }: { item: Summary }) {
+export default function Results({ item, preview = false }: { item: Summary; preview?: boolean }) {
     const client = useDory();
     const context = useDoryContext();
     const invoke = useInvoke();
@@ -16,6 +27,7 @@ export default function Results({ item }: { item: Summary }) {
     const [filter, setFilter] = useState('');
     const [sort, setSort] = useState<Sort>();
     const [page, setPage] = useState(0);
+    const [size, setSize] = useState(50);
     const [format, setFormat] = useState('csv');
     const [scope, setScope] = useState('filtered');
     const query = useQuery({
@@ -42,7 +54,7 @@ export default function Results({ item }: { item: Summary }) {
     });
     const save = useMutation({
         mutationFn: () =>
-            invoke<{ name: string; count: number }>('exportSnapshot', {
+            invoke<{ name: string; count: number; folder?: string }>('exportSnapshot', {
                 id: item.id,
                 filter: scope === 'filtered' ? filter : '',
                 format,
@@ -58,7 +70,7 @@ export default function Results({ item }: { item: Summary }) {
     const num = (n: number) => n.toLocaleString(locale);
     return (
         <>
-            <div className="tools">
+            <Toolbar>
                 <label className="filter">
                     <Search />
                     <Input
@@ -85,6 +97,7 @@ export default function Results({ item }: { item: Summary }) {
                         </Select>
                         {context.canSaveResults ? (
                             <Button
+                                size="sm"
                                 disabled={hostSave.isPending || (!rows.length && scope === 'filtered')}
                                 onClick={() => hostSave.mutate()}
                             >
@@ -98,6 +111,7 @@ export default function Results({ item }: { item: Summary }) {
                                     <option value="json">JSON</option>
                                 </Select>
                                 <Button
+                                    size="sm"
                                     variant="outline"
                                     disabled={save.isPending || (!rows.length && scope === 'filtered')}
                                     onClick={() => save.mutate()}
@@ -109,79 +123,61 @@ export default function Results({ item }: { item: Summary }) {
                         )}
                     </div>
                 )}
-            </div>
-            {!context.canSaveResults && context.connectionId !== 'sample' && <small>{t.upgrade}</small>}
+            </Toolbar>
+            {!preview && !context.canSaveResults && context.connectionId !== 'sample' && <small>{t.upgrade}</small>}
             {hostSave.error && <div role="alert">{t.failed}</div>}
             {save.error && <div role="alert">{t[errorKey(save.error)]}</div>}
             {save.data && (
                 <small className="saved" role="status">
-                    {t.saved}/{save.data.name} · {num(save.data.count)} {t.rows}
+                    {t.saved.replace('opencli-studio/exports', save.data.folder ?? 'opencli-studio/exports')}/{save.data.name} ·{' '}
+                    {num(save.data.count)} {t.rows}
                 </small>
             )}
-            {!current.length ? (
-                <EmptyState>{t.noMatch}</EmptyState>
-            ) : (
-                <div className="dory-table">
-                    <table aria-label={t.results}>
-                        <thead>
-                            <tr>
-                                {item.columns.map((key) => (
-                                    <th
-                                        key={key}
-                                        scope="col"
-                                        aria-sort={key !== sort?.key ? 'none' : sort.desc ? 'descending' : 'ascending'}
-                                    >
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                setSort({ key, desc: sort?.key === key && !sort.desc });
-                                                setPage(0);
-                                            }}
-                                        >
-                                            {key}
-                                            {key !== sort?.key ? <ArrowUpDown /> : sort.desc ? <ArrowDown /> : <ArrowUp />}
-                                        </button>
-                                    </th>
-                                ))}
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {current.map((row, index) => (
-                                <tr key={index}>
-                                    {item.columns.map((key) => {
-                                        const value = row[key];
-                                        const display =
-                                            typeof value === 'number' && key !== 'id' && key !== 'mid'
-                                                ? key === 'pubdate_ts' && value > 0
-                                                    ? new Date(value * 1000).toLocaleString(locale)
-                                                    : num(value)
-                                                : String(value ?? '—');
-                                        return (
-                                            <td key={key} title={display} data-field={key}>
-                                                {display}
-                                            </td>
-                                        );
-                                    })}
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-            )}
-            <footer>
+            <DataTable
+                label={t.results}
+                empty={t.noMatch}
+                rows={current}
+                columns={item.columns.map((key) => ({
+                    key,
+                    render: (value: unknown) =>
+                        typeof value === 'number' && key !== 'id' && key !== 'mid'
+                            ? key === 'pubdate_ts' && value > 0
+                                ? new Date(value * 1000).toLocaleString(locale)
+                                : num(value)
+                            : String(value ?? '—'),
+                }))}
+                sort={sort}
+                onSort={(next) => {
+                    setSort(next);
+                    setPage(0);
+                }}
+            />
+            <Pagination
+                page={page}
+                pageSize={size}
+                total={rows.length}
+                previousLabel={t.previous}
+                nextLabel={t.next}
+                onPageChange={setPage}
+            >
+                <Select
+                    aria-label={t.pageSize}
+                    value={size}
+                    onChange={(event) => {
+                        setSize(Number(event.target.value));
+                        setPage(0);
+                    }}
+                >
+                    {[10, 25, 50].map((value) => (
+                        <option key={value} value={value}>
+                            {value} {t.rows}
+                        </option>
+                    ))}
+                </Select>
                 <span>
                     {num(rows.length)} {t.rows}
                 </span>
-                <span>
-                    {num(rows.length ? first + 1 : 0)}–{num(first + current.length)} / {num(rows.length)}
-                </span>
-                <Button variant="outline" aria-label={t.previous} disabled={!page} onClick={() => setPage(page - 1)}>
-                    <ChevronLeft />
-                </Button>
-                <Button variant="outline" aria-label={t.next} disabled={first + size >= rows.length} onClick={() => setPage(page + 1)}>
-                    <ChevronRight />
-                </Button>
-            </footer>
+            </Pagination>
         </>
     );
 }

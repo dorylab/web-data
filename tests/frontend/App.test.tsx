@@ -20,7 +20,7 @@ vi.mock('@getdory/app-sdk', () => ({
                 locale: locale() ?? 'en',
                 canSaveResults: true,
                 viewId: 'home',
-                methods: ['listSnapshots', 'collect', 'checkEnvironment', 'browserSession', 'collectWithBrowser'],
+                methods: ['listSnapshots', 'setDataMode', 'collect', 'checkEnvironment', 'browserSession', 'collectWithBrowser'],
                 capabilities: ['data.scan'],
             }),
             onThemeChange() {},
@@ -32,6 +32,15 @@ vi.mock('@getdory/app-sdk', () => ({
         data: { scan },
     }),
 }));
+// jsdom does not implement the pointer and layout APIs used by Radix menus.
+Object.assign(HTMLElement.prototype, {
+    hasPointerCapture: () => false,
+    scrollIntoView: () => {},
+});
+async function select(user: ReturnType<typeof userEvent.setup>, name: string, option: string) {
+    await user.click(screen.getByRole('combobox', { name }));
+    await user.click(await screen.findByRole('option', { name: option }));
+}
 afterEach(() => {
     cleanup();
     vi.resetAllMocks();
@@ -50,7 +59,7 @@ test('CLI absence does not block history, collection errors are translated', asy
     );
     expect(await screen.findByText('Reinstall the Web Data plugin to restore the bundled CLI.')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Bilibili' }));
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Browser' }), 'chrome');
+    await select(user, 'Browser', 'External Chrome');
     await user.click(screen.getByRole('button', { name: 'Collect' }));
     expect((await screen.findByRole('alert')).textContent).toContain('Sign in');
     expect(screen.getByRole('button', { name: /History/ })).toBeTruthy();
@@ -94,7 +103,7 @@ test('save passes only the requested rows and visible columns in sorted order', 
     await user.click(save);
     const expected = rows.map(({ title, score }) => ({ title, score }));
     expect(saveResults).toHaveBeenCalledWith({ name: 'hackernews_top', columns: item.columns, rows: expected.slice(1) });
-    await user.selectOptions(screen.getByRole('combobox', { name: 'rows' }), 'all');
+    await select(user, 'rows', 'All rows (12)');
     await user.click(save);
     expect(saveResults).toHaveBeenLastCalledWith({ name: 'hackernews_top', columns: item.columns, rows: expected });
 });
@@ -125,7 +134,7 @@ test('uses Dory by default, prompts for login, requires confirmation to clear an
     await user.click(button('Clear sign-in'));
     await screen.findByText('Site data cleared');
     expect(invoke).toHaveBeenCalledWith('browserSession', { action: 'clear', site: 'zhihu' }, expect.anything());
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Browser' }), 'chrome');
+    await select(user, 'Browser', 'External Chrome');
     expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
     await user.click(button('Collect'));
     expect(invoke).toHaveBeenCalledWith('collect', expect.objectContaining({ mode: 'chrome' }), expect.anything());
@@ -205,4 +214,46 @@ test.each([
     if (table === 'hn') await user.click(screen.getByRole('button', { name: '哔哩哔哩' }));
     await user.click(screen.getByRole('button', { name: '搜索' }));
     expect(screen.getByRole('button', { pressed: true }).textContent).toBe('搜索');
+});
+
+test('Desktop debug switches explicitly, keeps the requested limit and never opens a real browser for samples', async () => {
+    const user = userEvent.setup();
+    let active = 'sample';
+    invoke.mockImplementation(async (method: string, args: Record<string, unknown>) => {
+        if (method === 'setDataMode') active = String(args.mode);
+        if (method === 'listSnapshots' || method === 'setDataMode')
+            return { ok: true, data: { items: [], skipped: 0, debugMode: active, sample: active === 'sample' } };
+        if (method === 'browserSession') return { ok: true, data: { available: false } };
+        if (method === 'checkEnvironment') return { ok: true, data: { demo: active === 'sample', bridge: true } };
+        return { ok: false, error: 'cancelled' };
+    });
+    render(
+        <DoryProvider>
+            <App />
+        </DoryProvider>,
+    );
+    await user.click(await screen.findByRole('button', { name: 'Zhihu' }));
+    const limit = screen.getByRole('spinbutton', { name: 'Limit' });
+    await user.clear(limit);
+    await user.type(limit, '16');
+    expect(screen.queryByRole('combobox', { name: 'Browser' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Load sample' }));
+    expect(invoke).toHaveBeenCalledWith(
+        'collect',
+        expect.objectContaining({ dataMode: 'sample', operation: 'zhihu-hot', limit: 16 }),
+        expect.anything(),
+    );
+    expect(invoke.mock.calls.some(([m]) => m === 'browserSession' || m === 'collectWithBrowser')).toBe(false);
+    await select(user, 'Data mode', 'Live collection');
+    await user.click(await screen.findByRole('button', { name: 'External Chrome' }));
+    expect(invoke.mock.calls.filter(([m]) => m === 'collect')).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Collect' }));
+    expect(invoke).toHaveBeenCalledWith(
+        'collect',
+        expect.objectContaining({ dataMode: 'live', mode: 'chrome', operation: 'zhihu-hot', limit: 16 }),
+        expect.anything(),
+    );
+    await select(user, 'Data mode', 'Sample data');
+    await screen.findByRole('button', { name: 'Load sample' });
+    expect(screen.queryByRole('combobox', { name: 'Browser' })).toBeNull();
 });
