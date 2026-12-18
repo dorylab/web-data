@@ -247,7 +247,7 @@ function Workspace({ items }: { items: Summary[] }) {
             <aside>
                 <div className="brand">
                     <SquareTerminal size={22} />
-                    OpenCLI Studio
+                    OpenCLI
                 </div>
                 <nav aria-label={t.sites}>
                     {history ? (

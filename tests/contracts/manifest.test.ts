@@ -4,6 +4,15 @@ import { resolveProjectManifest } from '@getdory/app-protocol';
 import { adapters } from '../../shared/model.ts';
 import definition from '../../dory.manifest.json';
 
+test('OpenCLI keeps the installed app and connection identifiers across the rename', () => {
+    const manifest = resolveProjectManifest(definition);
+    assert.equal(manifest.type, 'datasource');
+    assert.equal(manifest.name, 'OpenCLI');
+    assert.equal(manifest.driver.name, 'OpenCLI');
+    assert.equal(manifest.id, 'local.opencli-studio');
+    assert.equal(manifest.driver.id, 'local-opencli-studio');
+});
+
 test('the default page is a local view', () => {
     const { workspace } = resolveProjectManifest(definition);
     const current = workspace.views.find((view) => view.id === workspace.defaultView);

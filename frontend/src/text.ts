@@ -105,12 +105,17 @@ const labels = {
         'Actualiza Dory Desktop para más destinos.',
     ],
     missing: [
-        'Reinstall OpenCLI Studio to restore the bundled CLI.',
+        'Reinstall the OpenCLI plugin to restore the bundled CLI.',
         '请重新安装插件以恢复内置 OpenCLI。',
         'プラグインを再インストールしてください。',
-        'Vuelve a instalar OpenCLI Studio.',
+        'Vuelve a instalar el complemento OpenCLI.',
     ],
-    incompatible: ['Update OpenCLI Studio.', '请更新 OpenCLI Studio。', 'OpenCLI Studio を更新してください。', 'Actualiza OpenCLI Studio.'],
+    incompatible: [
+        'Update the OpenCLI plugin.',
+        '请更新 OpenCLI 插件。',
+        'OpenCLI プラグインを更新してください。',
+        'Actualiza el complemento OpenCLI.',
+    ],
     bridge: [
         'For external Chrome, install OpenCLI Browser Bridge in Chrome and open the site.',
         '外部 Chrome 模式需安装 OpenCLI Browser Bridge 并打开对应网站。',

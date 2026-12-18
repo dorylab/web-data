@@ -15,6 +15,7 @@ test('collect, sort, page, filter, export and reopen samples in sandbox', async 
             await page.goto(event.data.url);
             const app = page.frameLocator('iframe[sandbox]');
             const button = (name: string) => app.getByRole('button', { name, exact: true });
+            await expect(app.locator('.brand')).toHaveText('OpenCLI');
             await expect(app.getByText('Sample data')).toBeVisible();
             await button('Top stories').click();
             await button('Collect').click();

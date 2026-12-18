@@ -1,8 +1,8 @@
-# OpenCLI Studio
+# OpenCLI
 
 [English](README.md) · [简体中文](README.zh.md) · 日本語 · [Español](README.es.md)
 
-0.3.1 のインストール前に、`driver.browserSites` に対応した Dory Desktop に更新してください。ワークスペースのセッションごとに各サイトの初回利用時に許可を求めます。拒否しても Chrome へ自動で切り替わりません。更新後は再ログインが必要な場合があります。既存の接続とスナップショットの形式は変わりません。
+0.3.2 のインストール前に、`driver.browserSites` に対応した Dory Desktop に更新してください。ワークスペースのセッションごとに各サイトの初回利用時に許可を求めます。拒否しても Chrome へ自動で切り替わりません。更新後は再ログインが必要な場合があります。既存の接続とスナップショットの形式は変わりません。
 
 Apple Silicon 版 Dory Desktop 向けのローカルデータソースです。Hacker News、Bilibili、知乎のデータを収集し、履歴の検索や CSV、JSON への出力ができます。
 
