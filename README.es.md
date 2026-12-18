@@ -1,8 +1,10 @@
-# OpenCLI
+# Web Data
 
 [English](README.md) · [简体中文](README.zh.md) · [日本語](README.ja.md) · Español
 
-Antes de instalar la versión 0.4.0, actualiza Dory Desktop a una versión compatible con `driver.browserSites`. Dory pide permiso al usar el navegador integrado en cada sitio por primera vez en una sesión de trabajo. Si lo deniegas, no se cambia automáticamente a Chrome. Es posible que debas volver a iniciar sesión. Se conservan los formatos de las conexiones y las capturas existentes.
+El complemento OpenCLI de Dory ahora se llama Web Data. Al actualizarlo se conservan las conexiones y las capturas. El motor de recopilación sigue siendo OpenCLI.
+
+Antes de instalar la versión 0.4.1, actualiza Dory Desktop a una versión compatible con `driver.browserSites`. Dory pide permiso al usar el navegador integrado en cada sitio por primera vez en una sesión de trabajo. Si lo deniegas, no se cambia automáticamente a Chrome. Es posible que debas volver a iniciar sesión. Se conservan los formatos de las conexiones y las capturas existentes.
 
 La interfaz en chino muestra primero Bilibili, Zhihu, Juejin y V2EX y selecciona los vídeos populares de Bilibili. En los demás idiomas se seleccionan los repositorios de GitHub Trending. Una captura seleccionada tiene prioridad. La recopilación no se inicia automáticamente.
 

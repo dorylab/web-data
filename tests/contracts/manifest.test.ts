@@ -4,11 +4,11 @@ import { resolveProjectManifest } from '@getdory/app-protocol';
 import { adapters } from '../../shared/model.ts';
 import definition from '../../dory.manifest.json';
 
-test('OpenCLI keeps the installed app and connection identifiers across the rename', () => {
+test('Web Data keeps the installed app and connection identifiers across the rename', () => {
     const manifest = resolveProjectManifest(definition);
     assert.equal(manifest.type, 'datasource');
-    assert.equal(manifest.name, 'OpenCLI');
-    assert.equal(manifest.driver.name, 'OpenCLI');
+    assert.equal(manifest.name, 'Web Data');
+    assert.equal(manifest.driver.name, 'Web Data');
     assert.equal(manifest.id, 'local.opencli-studio');
     assert.equal(manifest.driver.id, 'local-opencli-studio');
 });

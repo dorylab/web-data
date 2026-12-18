@@ -318,7 +318,7 @@ function Workspace({ items }: { items: Summary[] }) {
             <aside>
                 <div className="brand">
                     <SquareTerminal size={22} />
-                    OpenCLI
+                    Web Data
                 </div>
                 <nav aria-label={t.sites}>
                     {history ? (
@@ -399,7 +399,9 @@ function Workspace({ items }: { items: Summary[] }) {
                             </label>
                         )}
                         <div>
-                            <span>OpenCLI {env.data?.version}</span>
+                            <span title="OpenCLI">
+                                {t.engine} {env.data?.version}
+                            </span>
                             <button
                                 type="button"
                                 title={t.refresh}

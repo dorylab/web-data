@@ -1,8 +1,10 @@
-# OpenCLI
+# Web Data
 
 [English](README.md) · 简体中文 · [日本語](README.ja.md) · [Español](README.es.md)
 
-0.4.0 需要支持 `driver.browserSites` 的 Dory Desktop，请先升级宿主，再安装插件。每次打开工作台后，首次对某个站点使用内置浏览器时，Dory 会列出允许访问的地址并请求授权。拒绝后不会自动改用 Chrome。升级后可能需要重新登录网站，已有连接和快照格式不变。
+Dory 的 OpenCLI 插件现已更名为 Web Data，仍使用 OpenCLI 采集数据。原地升级即可保留已有连接和快照。
+
+0.4.1 需要支持 `driver.browserSites` 的 Dory Desktop，请先升级宿主，再安装插件。每次打开工作台后，首次对某个站点使用内置浏览器时，Dory 会列出允许访问的地址并请求授权。拒绝后不会自动改用 Chrome。升级后可能需要重新登录网站，已有连接和快照格式不变。
 
 没有指定快照时，中文界面默认选中哔哩哔哩热门视频，并将哔哩哔哩、知乎、掘金和 V2EX 排在前面。其他语言默认选中 GitHub Trending 热门仓库。仍可手动切换来源或打开历史快照。只有点击采集或按回车确认才会发起请求。
 
@@ -13,7 +15,7 @@
 1. 插件已包含 [OpenCLI](https://github.com/jackwener/OpenCLI) 2.1.0，直接使用 Dory Desktop 的运行环境。无需全局安装 OpenCLI 或 Node.js。
 2. 8 个公开来源（含 Hacker News）无需浏览器或登录。B 站和知乎默认使用新版 Dory Desktop 的内置 Chromium。若希望复用 Chrome 的登录状态，在左下角「采集浏览器」选择「外部 Chrome」，并在 Chrome 安装 [Browser Bridge](https://chromewebstore.google.com/detail/opencli/ildkmabpimmkaediidaifkhjpohdnifk) 后打开对应网站。旧版 Dory Desktop 需升级才能使用内置模式。
 3. 在 Dory Desktop 的「应用中心 → 从本地安装」选择 `dist/` 中的 .doryapp，核对 ID `local.opencli-studio` 与发布者 `local`。这是未签名的本地包，需允许本地原生驱动并确认安装。驱动及内置 OpenCLI 以当前用户权限运行，仅使用可信安装和适配器。
-4. 新建 OpenCLI 数据源，选择自己有读写权限的本地目录，建议使用单独的 APFS 文件夹。测试连接只验证目录，OpenCLI 状态在工作台显示。
+4. 新建 Web Data 数据源，选择自己有读写权限的本地目录，建议使用单独的 APFS 文件夹。测试连接只验证目录，采集引擎状态在工作台显示。
 5. 在采集工作台选择来源，填写参数后单击「开始采集」。例如选择 Hacker News 热榜，数量填 20，采集后单击 score 排序，用筛选框搜索标题或作者，再选择筛选结果或全部记录，点击「保存到…」。
 6. 在「采集历史」查看旧结果或按原参数再次采集。在 Explorer 中按表名查看字段和数据。即使离线，已有快照仍可查看和导出。
    内置模式下，点击「登录网站」或在采集要求登录时完成验证，关闭登录窗口后重新采集。登录状态按 Dory 用户、工作区、连接和网站隔离，保存在本机。点击「清除登录状态」并确认可删除此连接下该站点的浏览数据，已采集的快照仍保留。内置模式不会自动切换到 Chrome。

@@ -48,7 +48,7 @@ test('CLI absence does not block history, collection errors are translated', asy
             <App />
         </DoryProvider>,
     );
-    expect(await screen.findByText('Reinstall the OpenCLI plugin to restore the bundled CLI.')).toBeTruthy();
+    expect(await screen.findByText('Reinstall the Web Data plugin to restore the bundled CLI.')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Bilibili' }));
     await user.selectOptions(screen.getByRole('combobox', { name: 'Browser' }), 'chrome');
     await user.click(screen.getByRole('button', { name: 'Collect' }));
