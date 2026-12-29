@@ -235,6 +235,7 @@ test('only Desktop dev switches modes, separates snapshots and rejects stale col
     expect(await invoke('setDataMode', { mode: 'live' })).toMatchObject({ ok: true, data: { debugMode: 'live', items: [] } });
     expect(setMode).toHaveBeenCalledWith('live');
     await expect(db.scan!({ table: sample, offset: 0, limit: 50 }, signal)).rejects.toThrow();
+    await expect(invoke('snapshotRows', { table: sample })).rejects.toThrow();
     expect(await invoke('collect', { ...args, mode: 'chrome', dataMode: 'sample' })).toMatchObject({ ok: false, error: 'invalid' });
     expect(execute).not.toHaveBeenCalled();
     expect(await invoke('collect', { ...args, mode: 'chrome', dataMode: 'live' })).toMatchObject({ ok: true, data: { count: 20 } });
@@ -246,9 +247,62 @@ test('only Desktop dev switches modes, separates snapshots and rejects stale col
         data: { debugMode: 'sample', items: [{ id: sample }] },
     });
     await expect(db.scan!({ table: live, offset: 0, limit: 50 }, signal)).rejects.toThrow();
+    await expect(invoke('describeMetadata', { table: live })).rejects.toThrow();
     expect(await invoke('setDataMode', { mode: 'other' })).toMatchObject({ ok: false, error: 'invalid' });
     await db.close();
     const installed = await open({ directory }, signal);
     expect(await installed.invoke!({ method: 'setDataMode', args: { mode: 'live' } }, signal)).toEqual({ ok: false, error: 'invalid' });
     await installed.close();
+});
+
+test('Work reads immutable or latest matching snapshots without a browser, with bounded cross-session continuation', async () => {
+    const store = new Store(directory);
+    const request = defaults('hackernews-top');
+    const sample = samples['hackernews-top'];
+    const { id: table } = await store.save(request, sample, signal);
+    const execute = vi.spyOn(cli, 'execute').mockRejectedValue(new Error('must not collect'));
+    const { tableMetadataSchema, tableResultSchema } = await import('@getdory/app-protocol');
+    async function invoke(method: string, extra: Record<string, unknown> = {}) {
+        const db = await open({ directory }, signal);
+        try {
+            return await db.invoke!({ method, args: { table, ...extra } }, signal);
+        } finally {
+            await db.close();
+        }
+    }
+    const read = async (extra: Record<string, unknown> = {}) => tableResultSchema.parse(await invoke('snapshotRows', extra));
+    expect(definition.driver.reads.map((r) => r.method)).toEqual(['describeMetadata', 'snapshotRows']);
+    const metadata = tableMetadataSchema.parse(await invoke('describeMetadata'));
+    expect(metadata.origin).toBe('sampled');
+    expect(metadata.columns.find((c) => c.name === 'score')?.type).toBe('NUMBER');
+    const options = { columns: ['title', 'score'], pageSize: 10, latest: true };
+    const first = await read(options);
+    expect(first.scope).toBe('partial');
+    expect(first.page?.total).toBe(20);
+    const doryPage = { cursor: first.page?.nextCursor, version: first.version };
+    const last = await read({ ...options, doryPage });
+    expect(last.page?.offset).toBe(10);
+    expect(last.page?.nextCursor).toBeUndefined();
+    expect([...first.rows, ...last.rows].map((row) => row.title)).toEqual(sample.map((row) => row.title));
+    await expect(read({ ...options, columns: ['id'], doryPage })).rejects.toThrow();
+    await expect(read({ columns: ['no-such-column'] })).rejects.toThrow();
+    await expect(read({ pageSize: 51 })).rejects.toThrow();
+    await expect(read({ collect: true })).rejects.toThrow();
+    const empty = await read({ columns: ['title'], filter: 'missing-unique-string' });
+    expect(empty.rows).toEqual([]);
+    expect(empty.columns.map((c) => c.name)).toEqual(['title']);
+    await store.save(
+        request,
+        sample.map((row) => ({ ...row, score: 99 })),
+        signal,
+    );
+    await store.save({ ...request, limit: 1 }, sample, signal);
+    await expect(read({ ...options, doryPage })).rejects.toThrow('SNAPSHOT_CHANGED');
+    const fresh = await read({ latest: true });
+    expect(fresh.scope).toBe('complete');
+    expect(fresh.rows).toHaveLength(20);
+    expect(fresh.rows[0]?.score).toBe(99);
+    expect(fresh.replayable).toBe(true);
+    expect((await read()).rows[0]?.score).toBe(sample[0]?.score);
+    expect(execute).not.toHaveBeenCalled();
 });

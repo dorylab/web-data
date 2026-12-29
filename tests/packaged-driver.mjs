@@ -7,14 +7,25 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { samples } from './packaged-public.mjs';
 import { verifyBrowser } from './packaged-browser.mjs';
-import manifest from '../dory.manifest.json' with { type: 'json' };
+import { resolveProjectManifest } from '@getdory/app-protocol';
+import definition from '../dory.manifest.json' with { type: 'json' };
+
+const local = process.argv.includes('--local');
+const manifest = resolveProjectManifest(definition);
+if (local) {
+    manifest.id = 'local.opencli-studio';
+    manifest.driver.id = 'local-opencli-studio';
+    manifest.publisher = 'local';
+}
 
 const root = await mkdtemp(join(tmpdir(), 'opencli-package-'));
 try {
-    const archive = `dist/${manifest.id}-${manifest.version}-darwin-${process.arch}.doryapp`;
+    const archive = `dist/${local ? 'local/' : ''}${manifest.id}-${manifest.version}-darwin-${process.arch}.doryapp`;
     childProcess.execFileSync('tar', ['-xf', archive, '-C', root]);
     const installed = JSON.parse(await readFile(join(root, 'dory.manifest.json'), 'utf8'));
-    assert.deepEqual(installed.driver.browserSites, manifest.driver.browserSites);
+    assert.deepEqual(installed, manifest);
+    assert.equal(installed.workspace.standalone, true);
+    assert.deepEqual(JSON.parse(await readFile(join(root, 'assets/dory-target.json'), 'utf8')), { platform: 'darwin', arch: 'arm64' });
     const preload = join(root, 'fixture.mjs');
     await writeFile(
         preload,
@@ -48,6 +59,14 @@ try {
         assert.equal(reply.ok, true, reply.error);
         const result = await connection.scan({ table: reply.data.id, offset: 0, limit: 1 }, signal);
         assert.equal(result.rows[0].title, 'Fixture');
+        const args = { table: reply.data.id };
+        const fields = await connection.invoke({ method: 'describeMetadata', args }, signal);
+        assert.equal(fields.origin, 'sampled');
+        const snapshot = await connection.invoke({ method: 'snapshotRows', args }, signal);
+        assert.equal(snapshot.kind, 'dory.table.v1');
+        assert.equal(snapshot.scope, 'complete');
+        assert.equal(snapshot.rows[0].title, 'Fixture');
+        assert.equal(snapshot.replayable, true);
         for (const [operation, params, column, expected] of samples) {
             const snapshot = await connection.invoke({ method: 'collect', args: { operation, params, limit: 3 } }, signal);
             assert.equal(snapshot.ok, true, operation + ' ' + snapshot.error);

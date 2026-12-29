@@ -1,13 +1,13 @@
 {
     "schemaVersion": 2,
     "apiVersion": 1,
-    "id": "local.opencli-studio",
+    "id": "dory.web-data",
     "name": "Web Data",
-    "version": "0.5.0",
-    "publisher": "local",
+    "version": "0.5.1",
+    "publisher": "dorylab",
     "type": "datasource",
     "driver": {
-        "id": "local-opencli-studio",
+        "id": "web-data",
         "name": "Web Data",
         "entry": "driver/index.cjs",
         "fields": [
@@ -29,7 +29,9 @@
             "exportSnapshot",
             "browserSession",
             "collectWithBrowser",
-            "setDataMode"
+            "setDataMode",
+            "describeMetadata",
+            "snapshotRows"
         ],
         "browserSites": [
             {
@@ -68,6 +70,16 @@
                     "https://static.geevisit.com"
                 ]
             }
+        ],
+        "reads": [
+            {
+                "method": "describeMetadata",
+                "description": "Read the schema of one saved snapshot. {table}."
+            },
+            {
+                "method": "snapshotRows",
+                "description": "Read all saved rows, optionally filtered. {table, columns?, filter?: text, latest?: boolean, pageSize?: 1-50}. latest selects the newest saved snapshot of the same request. No site is contacted."
+            }
         ]
     },
     "ui": {
@@ -102,6 +114,8 @@
                 "id": "explorer",
                 "builtin": "dory.explorer"
             }
-        ]
-    }
+        ],
+        "standalone": true
+    },
+    "minHostVersion": "0.45.0"
 }

@@ -120,7 +120,7 @@ test('collect, sort, page, filter, export and reopen samples in sandbox', async 
             await button('View').first().click();
             await expect(app.getByLabel('Keywords')).toHaveValue('SQL 查询');
             await app.locator('button.history').click();
-            await button('Load sample').first().click();
+            await app.locator('.entry').filter({ hasText: 'SQL 查询' }).first().getByRole('button', { name: 'Load sample' }).click();
             await expect(rows.first()).toContainText('SQL 入门');
             for (const [locale, name] of [
                 ['zh', '采集历史'],

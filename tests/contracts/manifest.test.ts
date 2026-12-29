@@ -4,13 +4,15 @@ import { resolveProjectManifest } from '@getdory/app-protocol';
 import { adapters } from '../../shared/model.ts';
 import definition from '../../dory.manifest.json';
 
-test('Web Data keeps the installed app and connection identifiers across the rename', () => {
+test('Web Data uses its official App Center identity and supports standalone launch', () => {
     const manifest = resolveProjectManifest(definition);
     assert.equal(manifest.type, 'datasource');
     assert.equal(manifest.name, 'Web Data');
     assert.equal(manifest.driver.name, 'Web Data');
-    assert.equal(manifest.id, 'local.opencli-studio');
-    assert.equal(manifest.driver.id, 'local-opencli-studio');
+    assert.equal(manifest.id, 'dory.web-data');
+    assert.equal(manifest.driver.id, 'web-data');
+    assert.equal(manifest.publisher, 'dorylab');
+    assert.equal(manifest.workspace.standalone, true);
 });
 
 test('the default page is a local view', () => {

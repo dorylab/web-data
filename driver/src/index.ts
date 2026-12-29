@@ -1,14 +1,25 @@
 import { readFile, realpath } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import type { AppDriver, Features } from '@getdory/app-protocol';
-import { adapters, type Reply, type RequestSpec } from '../../shared/model.ts';
+import { adapters, type RequestSpec } from '../../shared/model.ts';
 import { FailureCode, parseRequest } from './adapters.ts';
 import { environment, execute } from './cli.ts';
+import { describeSnapshot, readSnapshot } from './analysis.ts';
 import { Store } from './storage.ts';
 
 const features: Features = {
     capabilities: ['catalog.list', 'schema.read', 'data.scan'],
-    methods: ['checkEnvironment', 'collect', 'listSnapshots', 'exportSnapshot', 'browserSession', 'collectWithBrowser', 'setDataMode'],
+    methods: [
+        'checkEnvironment',
+        'collect',
+        'listSnapshots',
+        'exportSnapshot',
+        'browserSession',
+        'collectWithBrowser',
+        'setDataMode',
+        'describeMetadata',
+        'snapshotRows',
+    ],
 };
 export const hello: AppDriver['hello'] = () => ({ protocolVersion: 1, ...features });
 export const test: AppDriver['test'] = async ({ directory }, signal) => {
@@ -44,15 +55,7 @@ export const open: AppDriver['open'] = async ({ directory, development }, signal
             return (await store.history(signal)).items.map((row) => row.id);
         },
         async describeTable({ table }, signal) {
-            const { summary, rows } = await store.read(table, signal);
-            return summary.columns.map((name) => {
-                const values = rows.map((row) => row[name]).filter((v) => v != null);
-                return {
-                    name,
-                    type: values.length && values.every((v) => typeof v === 'number') ? 'NUMBER' : 'TEXT',
-                    nullable: values.length < rows.length,
-                };
-            });
+            return describeSnapshot(await store.read(table, signal));
         },
         async scan({ table, columns, offset, limit }, signal) {
             const { summary, rows } = await store.read(table, signal);
@@ -62,8 +65,9 @@ export const open: AppDriver['open'] = async ({ directory, development }, signal
             const nextOffset = offset + page.length;
             return { rows: page, nextOffset, hasMore: nextOffset < rows.length, total: rows.length };
         },
-        async invoke({ method, args }, requestSignal, context): Promise<Reply<unknown>> {
+        async invoke({ method, args }, requestSignal, context) {
             const signal = AbortSignal.any([lifetime.signal, requestSignal]);
+            if (method === 'describeMetadata' || method === 'snapshotRows') return readSnapshot(store, method, args, signal);
             try {
                 signal.throwIfAborted();
                 switch (method) {
