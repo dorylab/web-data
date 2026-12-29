@@ -83,11 +83,11 @@ export class Store {
         await access(this.root, constants.R_OK | constants.X_OK);
         await this.folder('snapshots', false);
     }
-    async save(request: RequestSpec, data: unknown, signal: AbortSignal): Promise<Summary> {
+    async save(request: RequestSpec, data: unknown, signal: AbortSignal, hasMore?: boolean): Promise<Summary> {
         const createdAt = new Date().toISOString();
         const { columns, rows } = normalize(request, data, createdAt);
         const id = request.operation + '_' + stamp(createdAt) + '_' + randomUUID();
-        const summary = { id, createdAt, request, count: rows.length, columns };
+        const summary = { id, createdAt, request, count: rows.length, columns, hasMore };
         const body = JSON.stringify({ ...summary, rows });
         if (Buffer.byteLength(body) > maxBytes) throw new FailureCode('large');
         const dir = await this.folder('snapshots', true);
@@ -123,6 +123,7 @@ export class Store {
         )
             throw new FailureCode('storage');
         const summary: Summary = { id, createdAt, request, count: rows.length, columns };
+        if (typeof raw.hasMore === 'boolean') summary.hasMore = raw.hasMore;
         return { summary, rows };
     }
     async history(signal: AbortSignal): Promise<HistoryPage> {

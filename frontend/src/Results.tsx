@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
     DataTable,
-    Pagination,
+    Dialog,
     Toolbar,
     Button,
     EmptyState,
@@ -14,7 +14,7 @@ import {
     useDoryContext,
 } from '@getdory/app-ui';
 import { Download, Search } from 'lucide-react';
-import { displayedRows, type Sort, type Summary } from '../../shared/model.ts';
+import { adapters, displayedRows, type RecordRow, type Sort, type Summary } from '../../shared/model.ts';
 import { errorKey, useInvoke } from './api';
 import { useText } from './text';
 
@@ -26,8 +26,7 @@ export default function Results({ item, preview = false }: { item: Summary; prev
     const locale = useAppLocale();
     const [filter, setFilter] = useState('');
     const [sort, setSort] = useState<Sort>();
-    const [page, setPage] = useState(0);
-    const [size, setSize] = useState(50);
+    const [detail, setDetail] = useState<{ row: RecordRow; trigger: HTMLButtonElement }>();
     const [format, setFormat] = useState('csv');
     const [scope, setScope] = useState('filtered');
     const query = useQuery({
@@ -65,9 +64,13 @@ export default function Results({ item, preview = false }: { item: Summary; prev
     if (query.isError) return <div role="alert">{t.storage}</div>;
     if (!query.data.rows.length) return <EmptyState>{t.emptyRows}</EmptyState>;
     const rows = displayedRows(query.data.rows, filter, sort);
-    const first = page * size;
-    const current = rows.slice(first, first + size);
     const num = (n: number) => n.toLocaleString(locale);
+    const primary = adapters[item.request.operation].primary;
+    function cell(key: string, value: unknown) {
+        if (typeof value !== 'number' || key === 'id' || key === 'mid') return String(value ?? '—');
+        if (key === 'pubdate_ts' && value > 0) return new Date(value * 1000).toLocaleString(locale);
+        return num(value);
+    }
     return (
         <>
             <Toolbar>
@@ -79,10 +82,7 @@ export default function Results({ item, preview = false }: { item: Summary; prev
                         placeholder={t.filter}
                         value={filter}
                         maxLength={500}
-                        onChange={(e) => {
-                            setFilter(e.target.value);
-                            setPage(0);
-                        }}
+                        onChange={(e) => setFilter(e.target.value)}
                     />
                 </label>
                 {(context.canSaveResults || context.methods.includes('exportSnapshot')) && (
@@ -133,51 +133,60 @@ export default function Results({ item, preview = false }: { item: Summary; prev
                     {num(save.data.count)} {t.rows}
                 </small>
             )}
-            <DataTable
-                label={t.results}
-                empty={t.noMatch}
-                rows={current}
-                columns={item.columns.map((key) => ({
-                    key,
-                    render: (value: unknown) =>
-                        typeof value === 'number' && key !== 'id' && key !== 'mid'
-                            ? key === 'pubdate_ts' && value > 0
-                                ? new Date(value * 1000).toLocaleString(locale)
-                                : num(value)
-                            : String(value ?? '—'),
-                }))}
-                sort={sort}
-                onSort={(next) => {
-                    setSort(next);
-                    setPage(0);
+            <div
+                className="result-table"
+                onClick={(event) => {
+                    // App UI exposes cell renderers but no row click handler.
+                    const target = event.target;
+                    if (!(target instanceof Element) || target.closest('button') || window.getSelection()?.isCollapsed === false) return;
+                    target.closest('tbody tr')?.querySelector<HTMLButtonElement>('.row-title')?.click();
                 }}
-            />
-            <Pagination
-                page={page}
-                pageSize={size}
-                total={rows.length}
-                previousLabel={t.previous}
-                nextLabel={t.next}
-                onPageChange={setPage}
             >
-                <Select
-                    aria-label={t.pageSize}
-                    value={size}
-                    onChange={(event) => {
-                        setSize(Number(event.target.value));
-                        setPage(0);
+                <DataTable
+                    label={t.results}
+                    empty={t.noMatch}
+                    rows={rows}
+                    columns={item.columns.map((key) => ({
+                        key,
+                        render: (value, row) =>
+                            key === primary ? (
+                                <Button
+                                    variant="ghost"
+                                    size="plain"
+                                    className="row-title"
+                                    aria-haspopup="dialog"
+                                    onClick={(event) => setDetail({ row, trigger: event.currentTarget })}
+                                >
+                                    {cell(key, value)}
+                                </Button>
+                            ) : (
+                                cell(key, value)
+                            ),
+                    }))}
+                    sort={sort}
+                    onSort={setSort}
+                />
+            </div>
+            {detail && (
+                <Dialog
+                    title={t.rowDetails}
+                    closeLabel={t.close}
+                    className="row-details"
+                    onClose={() => {
+                        setDetail(undefined);
+                        requestAnimationFrame(() => detail.trigger.focus({ preventScroll: true }));
                     }}
                 >
-                    {[10, 25, 50].map((value) => (
-                        <option key={value} value={value}>
-                            {value} {t.rows}
-                        </option>
-                    ))}
-                </Select>
-                <span>
-                    {num(rows.length)} {t.rows}
-                </span>
-            </Pagination>
+                    <dl>
+                        {item.columns.map((key) => (
+                            <div key={key}>
+                                <dt>{key}</dt>
+                                <dd>{cell(key, detail.row[key])}</dd>
+                            </div>
+                        ))}
+                    </dl>
+                </Dialog>
+            )}
         </>
     );
 }

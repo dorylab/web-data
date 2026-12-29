@@ -1,6 +1,11 @@
 body {
     margin: 0;
 }
+#root > .dory-status,
+.dory-root > .dory-status {
+    box-sizing: border-box;
+    min-height: 100dvh;
+}
 .studio {
     display: grid;
     grid-template-columns: 220px minmax(0, 1fr);
@@ -124,6 +129,8 @@ body {
 }
 .session-actions {
     margin-left: auto;
+}
+.session-actions {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
@@ -238,7 +245,7 @@ body {
 .archive {
     padding: 16px 22px;
 }
-.output {
+.output:not([hidden]) {
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -283,6 +290,60 @@ body {
 }
 .saved {
     overflow-wrap: anywhere;
+}
+.result-table {
+    display: contents;
+}
+.result-table tbody tr {
+    cursor: pointer;
+}
+.result-table tbody tr:is(:hover, :focus-within) {
+    background: var(--accent);
+    color: var(--accent-foreground);
+}
+.result-table .row-title {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: left;
+    color: var(--primary);
+}
+.result-table .row-title:hover {
+    text-decoration: underline;
+}
+.row-details {
+    width: min(42rem, 94vw);
+}
+.row-details dl {
+    margin: 0;
+}
+.row-details dl > div {
+    display: grid;
+    grid-template-columns: minmax(0, 26%) minmax(0, 1fr);
+    gap: 1rem;
+    padding: 0.625rem 0;
+    overflow-wrap: anywhere;
+}
+.row-details dl > div + div {
+    border-top: 1px solid var(--border);
+}
+.row-details dt {
+    color: var(--muted-foreground);
+}
+.row-details dd {
+    margin: 0;
+    white-space: pre-wrap;
+    user-select: text;
+}
+.studio .source-pages {
+    flex-wrap: wrap;
+}
+.source-pages > [role='status'] {
+    margin-right: auto;
+}
+.source-pages > [aria-live] {
+    margin-left: 0;
 }
 .studio .dory-table td[data-field='title'] {
     max-width: 30rem;
@@ -350,6 +411,9 @@ body {
         flex-shrink: 0;
         height: auto;
         overflow: visible;
+    }
+    .studio .dory-page {
+        flex-grow: 1;
     }
     .studio aside {
         border: 0;

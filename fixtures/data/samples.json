@@ -280,6 +280,31 @@
             "url": "https://example.org/users/10"
         }
     ],
+    "video-2": [
+        {
+            "rank": 1,
+            "title": "SQL 窗口函数详解",
+            "author": "Query Lab",
+            "mid": "11",
+            "plays": 4200,
+            "likes": 782,
+            "danmaku": 31,
+            "favorites": 120,
+            "duration": "15:30",
+            "pubdate_ts": 1730000000,
+            "url": "https://example.org/3"
+        }
+    ],
+    "user-2": [
+        {
+            "rank": 1,
+            "title": "Query Lab",
+            "author": "SQL 学习笔记",
+            "mid": "11",
+            "score": 16500,
+            "url": "https://example.org/users/11"
+        }
+    ],
     "github-trending-repos": [
         {
             "rank": 1,

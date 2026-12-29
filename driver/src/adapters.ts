@@ -1,5 +1,6 @@
 import {
     adapters,
+    collectionWindow,
     isOperation,
     parameters,
     type Filters,
@@ -43,7 +44,10 @@ export function parseRequest(input: unknown): RequestSpec {
             if (key === 'pipeline' && value && !/^[a-z0-9][a-z0-9-]*$/.test(value)) throw new FailureCode('invalid');
             params[key] = value;
         }
-        return { operation, limit, ...(keys.length ? { params } : {}) };
+        const spec = { operation, limit, ...(keys.length ? { params } : {}) };
+        if (page === undefined || page === 1) return spec;
+        if (!integer(page, 2, collectionWindow(spec).lastPage)) throw new FailureCode('invalid');
+        return { ...spec, page };
     }
     if (
         typeof query !== 'string' ||

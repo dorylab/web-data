@@ -1,6 +1,15 @@
 // Exercise the bundled parsers with synthetic payloads. Reject unexpected endpoints and filters.
 export function publicResponse({ hostname, pathname, searchParams: params }) {
     const query = 'C++ & SQL#';
+    if (hostname === 'github.com' && pathname === '/trending/go' && params.get('since') === 'daily') {
+        return new Response(
+            Array.from(
+                { length: 11 },
+                (_, i) =>
+                    `<article class="Box-row"><h2><a href="/labs/go${i}">go</a></h2><a href="/labs/go${i}/stargazers">42</a><a href="/labs/go${i}/forks">3</a><span>9 stars today</span></article>`,
+            ).join(''),
+        );
+    }
     if (hostname === 'github.com' && pathname === '/trending/rust' && params.get('since') === 'weekly')
         return new Response(
             '<article class="Box-row"><h2><a href="/labs/demo">demo</a></h2><p>Example</p><a href="/labs/demo/stargazers">42</a><a href="/labs/demo/forks">3</a><span>9 stars today</span></article>',

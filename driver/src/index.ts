@@ -1,7 +1,7 @@
 import { readFile, realpath } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import type { AppDriver, Features } from '@getdory/app-protocol';
-import { adapters, type RequestSpec } from '../../shared/model.ts';
+import { adapters, collectionWindow, type RequestSpec } from '../../shared/model.ts';
 import { FailureCode, parseRequest } from './adapters.ts';
 import { environment, execute } from './cli.ts';
 import { describeSnapshot, readSnapshot } from './analysis.ts';
@@ -30,7 +30,9 @@ export const open: AppDriver['open'] = async ({ directory, development }, signal
     const root = await realpath(directory);
     const fixtures = development?.sampleDirectory ?? resolve('fixtures/data');
     const defaultDirectory = root === fixtures;
-    let demo = development ? development.mode === 'sample' : defaultDirectory;
+    // Desktop starts live. Keep setDataMode for older development clients,
+    // while the browser preview stays offline and installed apps stay live.
+    let demo = !development && defaultDirectory;
     // Keep CLI-selected real directories and the existing fixture history intact.
     // Only the alternate mode gets a subdirectory, never visible to browser preview.
     function storage(sample: boolean) {
@@ -46,8 +48,9 @@ export const open: AppDriver['open'] = async ({ directory, development }, signal
     let running = false;
     async function sample(request: RequestSpec, signal: AbortSignal) {
         const data = JSON.parse(await readFile(join(fixtures, 'samples.json'), { encoding: 'utf8', signal }));
-        const key = request.operation === 'bilibili-search' ? request.type : request.operation;
-        return data[key];
+        if (request.operation !== 'bilibili-search') return data[request.operation];
+        const key = request.page === 1 ? request.type : `${request.type}-${request.page}`;
+        return data[key] ?? [];
     }
     return {
         capabilities: () => features,
@@ -120,16 +123,22 @@ export const open: AppDriver['open'] = async ({ directory, development }, signal
                         if (!demo && adapter.browser && !embedded && args.mode !== 'chrome') throw new FailureCode('upgradeHost');
                         running = true;
                         try {
+                            const { offset, fetchLimit, lastPage } = collectionWindow(request);
+                            // Re-run the command on each click. Look ahead one row on
+                            // bounded lists, but store only this page and its original limit.
                             const data = demo
                                 ? await sample(request, signal)
-                                : await execute(request, signal, embedded ? browser?.endpoint : undefined);
+                                : await execute({ ...request, limit: fetchLimit }, signal, embedded ? browser?.endpoint : undefined);
+                            if (!Array.isArray(data)) throw new FailureCode('response');
                             // OpenCLI 2.1.0 also returns [] when the Product Hunt feed request fails.
-                            if (request.operation === 'producthunt-today' && Array.isArray(data) && !data.length)
-                                throw new FailureCode('response');
+                            if (request.operation === 'producthunt-today' && !data.length) throw new FailureCode('response');
                             // The hot-list adapters map an authentication error to [].
-                            if (embedded && request.operation !== 'bilibili-search' && Array.isArray(data) && data.length === 0)
-                                throw new FailureCode('login');
-                            return { ok: true, data: await store.save(request, data, signal) };
+                            if (embedded && request.operation !== 'bilibili-search' && data.length === 0) throw new FailureCode('login');
+                            const end = offset + request.limit;
+                            const hasMore =
+                                (request.page ?? 1) < lastPage &&
+                                (request.operation === 'bilibili-search' ? data.length > 0 : data.length > end);
+                            return { ok: true, data: await store.save(request, data.slice(offset, end), signal, hasMore) };
                         } finally {
                             running = false;
                         }

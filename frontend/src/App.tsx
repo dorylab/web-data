@@ -16,6 +16,7 @@ import {
 } from '@getdory/app-ui';
 import {
     ArrowUpRight,
+    ChevronLeft,
     ChevronRight,
     Clock3,
     Database,
@@ -31,6 +32,7 @@ import {
 } from 'lucide-react';
 import {
     adapters,
+    collectionWindow,
     defaults,
     operations,
     parameters,
@@ -39,7 +41,6 @@ import {
     type Site,
     type Environment,
     type HistoryPage,
-    type DataMode,
     type Operation,
     type RequestSpec,
     type Summary,
@@ -140,7 +141,7 @@ function Parameters({ request, change }: { request: RequestSpec; change: (spec: 
                 </>
             )}
             <label>
-                {t.limit}
+                {t.pageSize}
                 <Input
                     type="number"
                     min={1}
@@ -174,17 +175,31 @@ function Details({ item }: { item: Summary }) {
             {r.operation === 'bilibili-search' && (
                 <>
                     {' '}
-                    · {r.query} · {t[r.type]} · {t.page} {r.page.toLocaleString(locale)}
+                    · {r.query} · {t[r.type]}
                     {r.days > 0 && ' · ' + (r.days === 7 ? t.week : r.days === 30 ? t.month : t.year)}
                 </>
             )}
             {' · '}
-            {t.limit} {r.limit.toLocaleString(locale)}
+            {t.page} {(r.page ?? 1).toLocaleString(locale)} · {t.pageSize} {r.limit.toLocaleString(locale)}
         </span>
     );
 }
 
-function Workspace({ items, sample, debugMode }: HistoryPage) {
+function sameRequest(a: RequestSpec, b: RequestSpec) {
+    if (a.operation !== b.operation || a.limit !== b.limit || (a.page ?? 1) !== (b.page ?? 1)) return false;
+    if (a.operation === 'bilibili-search' || b.operation === 'bilibili-search') {
+        return (
+            a.operation === 'bilibili-search' &&
+            b.operation === 'bilibili-search' &&
+            a.type === b.type &&
+            a.query === b.query &&
+            a.days === b.days
+        );
+    }
+    return adapters[a.operation].params.every((key) => a.params?.[key] === b.params?.[key]);
+}
+
+function Workspace({ items: snapshots, sample, debugMode }: HistoryPage) {
     const client = useDory();
     const context = useDoryContext();
     const history = context.viewId === 'history';
@@ -201,13 +216,14 @@ function Workspace({ items, sample, debugMode }: HistoryPage) {
     const [chosen, setChosen] = useState<Summary>();
     const [draft, setDraft] = useState<RequestSpec>();
     const sites = siteOrder(locale);
+    const items = snapshots.filter((item) => sites.includes(adapters[item.request.operation].site));
     const defaultOperation = locale === 'zh' ? 'bilibili-hot' : 'github-trending-repos';
     const [collapsed, setCollapsed] = useState<Site>();
     // A saved selection or history link takes precedence over the locale default.
     const current =
         items.find((item) => item.id === (chosen?.id ?? restored.data?.table)) ??
         items.find((item) => item.request.operation === defaultOperation);
-    const request = draft ?? current?.request ?? defaults(defaultOperation);
+    const request = draft && sites.includes(adapters[draft.operation].site) ? draft : (current?.request ?? defaults(defaultOperation));
     const op = request.operation;
     const adapter = adapters[op];
     const activeSection = useRef<HTMLElement>(null);
@@ -248,21 +264,6 @@ function Workspace({ items, sample, debugMode }: HistoryPage) {
         mutationFn: ({ view, table }: { view: string; table?: string }) =>
             client.workspace.openView({ view, params: table ? { table } : undefined }),
     });
-    const changeMode = useMutation({
-        mutationFn: async (mode: DataMode) => {
-            await cache.cancelQueries({ queryKey: ['history'] });
-            return invoke<HistoryPage>('setDataMode', { mode });
-        },
-        onSuccess: (data) => {
-            setChosen(undefined);
-            setDraft(request);
-            resetBrowser();
-            setMode('embedded');
-            cache.setQueryData(['history'], data);
-            cache.removeQueries({ queryKey: ['snapshot'], type: 'inactive' });
-        },
-        onError: () => void cache.invalidateQueries({ queryKey: ['history'] }),
-    });
     const collect = useMutation({
         mutationFn: (spec: RequestSpec) => {
             controller.current = new AbortController();
@@ -283,8 +284,7 @@ function Workspace({ items, sample, debugMode }: HistoryPage) {
             }
         },
         onSuccess: (item) => {
-            setChosen(item);
-            setDraft(item.request);
+            selectSnapshot(item);
             cache.setQueryData<HistoryPage>(['history'], (prev) => ({
                 ...prev,
                 items: [item, ...(prev?.items ?? [])],
@@ -292,7 +292,6 @@ function Workspace({ items, sample, debugMode }: HistoryPage) {
             }));
             void cache.invalidateQueries({ queryKey: ['history'] });
             if (history) nav.mutate({ view: 'home', table: item.id });
-            else void client.storage.set({ table: item.id }).catch(() => {});
         },
         onSettled: () => {
             controller.current = null;
@@ -301,10 +300,12 @@ function Workspace({ items, sample, debugMode }: HistoryPage) {
     const form = useRef<HTMLFormElement>(null);
     // Sandboxed Dory frames disallow native form submission.
     function start() {
-        if (canCollect(request) && !busy && form.current?.reportValidity()) collect.mutate(request);
+        if (canCollect(request) && !busy && form.current?.reportValidity()) {
+            collect.mutate(request.operation === 'bilibili-search' ? request : { ...request, page: 1 });
+        }
     }
     const pending = collect.isPending;
-    const busy = pending || session.isPending || changeMode.isPending || nav.isPending;
+    const busy = pending || session.isPending || nav.isPending;
     function canCollect(spec: RequestSpec) {
         if (sample || !embedded || !adapters[spec.operation].browser) return context.methods.includes('collect');
         return supportsBrowser && (env.data?.demo || service.data?.available);
@@ -318,12 +319,38 @@ function Workspace({ items, sample, debugMode }: HistoryPage) {
         resetBrowser();
         session.mutate({ action, site: adapter.site });
     }
+    function selectSnapshot(item: Summary) {
+        setChosen(item);
+        setDraft(item.request);
+        if (!history) void client.storage.set({ table: item.id }).catch(() => {});
+    }
     function choose(operation: Operation) {
         const latest = items.find((i) => i.request.operation === operation);
-        setChosen(latest);
-        if (latest) void client.storage.set({ table: latest.id }).catch(() => {});
-        setDraft(latest?.request ?? defaults(operation));
+        if (latest) selectSnapshot(latest);
+        else {
+            setChosen(undefined);
+            setDraft(defaults(operation));
+        }
         resetBrowser();
+    }
+    const page = selected?.request.page ?? 1;
+    const changed = selected && !sameRequest(request, selected.request);
+    const more =
+        selected &&
+        page < collectionWindow(selected.request).lastPage &&
+        (selected.hasMore ?? (op === 'bilibili-search' || selected.count === selected.request.limit));
+    function turnPage(direction: -1 | 1) {
+        if (!selected || changed || busy || !canCollect(selected.request) || (direction === -1 ? page <= 1 : !more)) return;
+        const next = { ...selected.request, page: page + direction };
+        if (direction === -1) {
+            const previous = items.find((item) => item.createdAt <= selected.createdAt && sameRequest(item.request, next));
+            if (previous) {
+                resetBrowser();
+                selectSnapshot(previous);
+                return;
+            }
+        }
+        collect.mutate(next);
     }
     const envMessage =
         env.isFetching || service.isFetching
@@ -345,7 +372,7 @@ function Workspace({ items, sample, debugMode }: HistoryPage) {
                       : env.data?.bridge === false
                         ? t.bridge
                         : t.unknown;
-    const alert = changeMode.error ?? session.error ?? collect.error ?? nav.error;
+    const alert = session.error ?? collect.error ?? nav.error;
     const message = alert && embedded && errorKey(alert) === 'login' ? t.loginNeeded : alert ? t[errorKey(alert)] : null;
     return (
         <div className="studio">
@@ -472,27 +499,13 @@ function Workspace({ items, sample, debugMode }: HistoryPage) {
                                 {adapter.browser ? (embedded ? t.builtin : t.chrome) : t.public}
                             </span>
                         )}
-                        {debugMode && context.methods.includes('setDataMode') ? (
-                            <Select
-                                aria-label={t.dataMode}
-                                disabled={busy}
-                                value={debugMode}
-                                onValueChange={(value) => {
-                                    if (value === 'live' || value === 'sample') changeMode.mutate(value);
-                                }}
-                            >
-                                <option value="sample">{t.demo}</option>
-                                <option value="live">{t.live}</option>
-                            </Select>
-                        ) : (
-                            sample && <span className="source">{t.demo}</span>
-                        )}
+                        {sample && <span className="source">{t.demo}</span>}
                     </Toolbar>
                 }
             >
-                {(sample || debugMode) && (
+                {sample && (
                     <div className="progress" role="status">
-                        {changeMode.isPending ? t.loading : sample ? t.sampleHint : t.liveHint}
+                        {t.sampleHint}
                     </div>
                 )}
                 {debugMode === 'live' && showBrowser && embedded && !service.isPending && !service.data?.available && (
@@ -602,9 +615,9 @@ function Workspace({ items, sample, debugMode }: HistoryPage) {
                                 </div>
                             )}
                         </form>
-                        {pending && <Loading inline>{t.collecting}</Loading>}
+                        {pending && <Loading delay={0}>{t.collecting}</Loading>}
                         {selected ? (
-                            <section className="output">
+                            <section className="output" hidden={pending}>
                                 <div className="summary">
                                     <h2>{t.results}</h2>
                                     <span>
@@ -626,8 +639,31 @@ function Workspace({ items, sample, debugMode }: HistoryPage) {
                                         )}
                                 </div>
                                 <Results key={selected.id} item={selected} preview={!!sample || !!debugMode} />
+                                {canCollect(selected.request) && (
+                                    <footer className="dory-pagination source-pages">
+                                        <span role="status">
+                                            {changed ? t.applyChanges : !more ? t.endOfList : sample ? null : t.fetchNext}
+                                        </span>
+                                        <Button
+                                            size="sm"
+                                            variant="outline"
+                                            disabled={busy || changed || page <= 1}
+                                            onClick={() => turnPage(-1)}
+                                        >
+                                            <ChevronLeft />
+                                            {t.previous}
+                                        </Button>
+                                        <span aria-live="polite">
+                                            {t.page} {page.toLocaleString(locale)}
+                                        </span>
+                                        <Button size="sm" variant="outline" disabled={busy || changed || !more} onClick={() => turnPage(1)}>
+                                            {t.next}
+                                            <ChevronRight />
+                                        </Button>
+                                    </footer>
+                                )}
                             </section>
-                        ) : (
+                        ) : pending ? null : (
                             <EmptyState>
                                 <Database />
                                 {sample ? t.sampleEmpty : t.empty}

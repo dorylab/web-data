@@ -13,7 +13,7 @@ export async function verifyBrowser(entry, connection, signal, sites) {
     async function fetch(input) {
         const url = new URL(input);
         if (url.pathname === '/x/web-interface/nav') return Response.json({ code: -101, data: { wbi_img: {} } });
-        return reply();
+        return reply(url);
     }
     const stub = mock.method(CDPBridge.prototype, 'connect', async (options) => {
         assert.equal(options.cdpEndpoint, endpoint);
@@ -48,6 +48,17 @@ export async function verifyBrowser(entry, connection, signal, sites) {
             const page = await connection.scan({ table: result.data.id, offset: 0, limit: 2 }, signal);
             assert.equal(page.rows[0].title, title);
         }
+        const second = await collect(
+            'bilibili-search',
+            (url) => {
+                assert.equal(url.searchParams.get('page'), '2');
+                assert.equal(url.searchParams.get('keyword'), 'hello');
+                return Response.json({ data: { result: [{ title: 'Second page' }] } });
+            },
+            { ...search, page: 2 },
+        );
+        assert.ok(second.ok, second.error);
+        assert.equal(second.data.request.page, 2);
         const empty = await collect('bilibili-search', () => Response.json({ data: { result: [] } }), search);
         assert.equal(empty.data.count, 0);
         const before = await connection.listTables({}, signal);

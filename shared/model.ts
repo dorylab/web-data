@@ -185,24 +185,35 @@ export type Site = (typeof adapters)[Operation]['site'];
 const chineseSites = ['bilibili', 'zhihu', 'juejin', 'v2ex'] as const;
 const globalSites = ['github-trending', 'hackernews', 'producthunt', 'hf', 'arxiv', 'stackoverflow'] as const;
 export function siteOrder(locale: string): Site[] {
-    return locale === 'zh' ? [...chineseSites, ...globalSites] : [...globalSites, ...chineseSites];
+    return locale === 'zh' ? [...chineseSites, ...globalSites] : [...globalSites];
 }
 export function isOperation(value: unknown): value is Operation {
     return typeof value === 'string' && Object.hasOwn(adapters, value);
 }
 export type RequestSpec =
-    | { operation: Exclude<Operation, 'bilibili-search'>; limit: number; params?: Filters }
+    | { operation: Exclude<Operation, 'bilibili-search'>; limit: number; page?: number; params?: Filters }
     | { operation: 'bilibili-search'; limit: number; query: string; type: 'video' | 'user'; page: number; days: number };
 export function defaults(operation: Operation): RequestSpec {
     if (operation === 'bilibili-search') return { operation, limit: 20, query: '', type: 'video', page: 1, days: 0 };
     const keys = adapters[operation].params;
     const params = Object.fromEntries(keys.map((key) => [key, parameters[key].initial]));
-    return { operation, limit: 20, ...(keys.length ? { params } : {}) };
+    return { operation, limit: 10, ...(keys.length ? { params } : {}) };
 }
+// The bundled search command accepts a page number. Other commands return a
+// bounded prefix, which may be larger than the maximum size of one snapshot.
+export function collectionWindow(request: RequestSpec) {
+    const { operation, limit, page = 1 } = request;
+    if (operation === 'bilibili-search') return { offset: 0, fetchLimit: limit, lastPage: 1000 };
+    const max = ['hf-models', 'hf-datasets', 'stackoverflow-hot', 'stackoverflow-search'].includes(operation)
+        ? 100
+        : adapters[operation].max;
+    const offset = (page - 1) * limit;
+    return { offset, fetchLimit: Math.min(max, offset + limit + 1), lastPage: Math.ceil(max / limit) };
+}
+
 export type RecordRow = Record<string, unknown>;
-export type Summary = { id: string; createdAt: string; request: RequestSpec; count: number; columns: string[] };
-export type DataMode = 'sample' | 'live';
-export type HistoryPage = { items: Summary[]; skipped: number; debugMode?: DataMode; sample?: boolean };
+export type Summary = { id: string; createdAt: string; request: RequestSpec; count: number; columns: string[]; hasMore?: boolean };
+export type HistoryPage = { items: Summary[]; skipped: number; debugMode?: 'live' | 'sample'; sample?: boolean };
 export type Environment = { version: string | null; bridge: boolean | null; demo: boolean };
 export type Failure =
     | 'invalid'

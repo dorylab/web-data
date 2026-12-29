@@ -25,7 +25,7 @@ test('driver handshake, collection, reopening without CLI, Explorer and export',
     await probe({ directory }, signal);
     const db = await open({ directory }, signal);
     const execute = vi.spyOn(cli, 'execute').mockResolvedValue(samples['hackernews-top']);
-    const reply = (await db.invoke!({ method: 'collect', args: defaults('hackernews-top') }, signal)) as Reply<Summary>;
+    const reply = (await db.invoke!({ method: 'collect', args: { ...defaults('hackernews-top'), limit: 20 } }, signal)) as Reply<Summary>;
     if (!reply.ok) throw Error(reply.error);
     const table = reply.data.id;
     expect(reply.data.count).toBe(20);
@@ -57,13 +57,9 @@ test('driver handshake, collection, reopening without CLI, Explorer and export',
 test('every adapter round-trips its own fields and filters, including empty snapshots', async () => {
     const store = new Store(directory);
     expect(operations).toHaveLength(16);
-    for (const locale of ['en', 'zh']) {
-        const sites = siteOrder(locale);
-        expect(sites).toHaveLength(10);
-        expect(new Set(sites)).toEqual(new Set(operations.map((key) => adapters[key].site)));
-    }
+    expect(new Set(siteOrder('zh'))).toEqual(new Set(operations.map((key) => adapters[key].site)));
     for (const operation of operations) {
-        const draft = defaults(operation);
+        const draft = { ...defaults(operation), limit: 20 };
         const spec = parseRequest(
             operation === 'arxiv-search' || operation === 'stackoverflow-search'
                 ? { ...draft, params: { query: 'SQL joins' } }
@@ -170,7 +166,7 @@ test('only a matching host session can select an embedded browser endpoint', asy
     const result = await db.invoke!(call, signal, context);
     expect(result).toMatchObject({ ok: true });
     expect(JSON.stringify(result)).not.toContain(endpoint);
-    expect(execute).toHaveBeenCalledWith(defaults('zhihu-hot'), expect.anything(), endpoint);
+    expect(execute).toHaveBeenCalledWith({ ...defaults('zhihu-hot'), limit: 11 }, expect.anything(), endpoint);
     execute.mockResolvedValue([]);
     expect(await db.invoke!(call, signal, context)).toEqual({ ok: false, error: 'login' });
     expect(await db.listTables!({}, signal)).toHaveLength(1);
@@ -221,7 +217,7 @@ test('only Desktop dev switches modes, separates snapshots and rejects stale col
     const setMode = vi.fn();
     const development = { sampleDirectory: directory, mode: 'sample' as const, setMode };
     const db = await open({ directory, development }, signal);
-    const args = defaults('zhihu-hot');
+    const args = { ...defaults('zhihu-hot'), limit: 20 };
     const invoke = (method: string, params: Record<string, unknown> = {}) => db.invoke!({ method, args: params }, signal);
     const execute = vi.spyOn(cli, 'execute').mockResolvedValue(
         Array.from({ length: 20 }, (_, i) => ({
@@ -230,6 +226,7 @@ test('only Desktop dev switches modes, separates snapshots and rejects stale col
             url: 'https://www.zhihu.com/question/' + (100 + i),
         })),
     );
+    expect(await invoke('setDataMode', { mode: 'sample' })).toMatchObject({ ok: true, data: { debugMode: 'sample' } });
     expect(await invoke('collect', { ...args, dataMode: 'sample' })).toMatchObject({ ok: true, data: { count: 3 } });
     const [sample] = await db.listTables!({}, signal);
     expect(await invoke('setDataMode', { mode: 'live' })).toMatchObject({ ok: true, data: { debugMode: 'live', items: [] } });
@@ -255,9 +252,60 @@ test('only Desktop dev switches modes, separates snapshots and rejects stale col
     await installed.close();
 });
 
+test('Desktop uses live OpenCLI with isolated history and saves only the requested page', async () => {
+    const original = await new Store(directory).save(defaults('hackernews-top'), samples['hackernews-top'], signal);
+    const development = { sampleDirectory: directory, mode: 'sample' as const, setMode: vi.fn() };
+    const db = await open({ directory, development }, signal);
+    const execute = vi.spyOn(cli, 'execute').mockImplementation(async ({ limit }) => samples['hackernews-top'].slice(0, limit));
+    const args = { ...defaults('hackernews-top'), dataMode: 'live' };
+    const invoke = (params: Record<string, unknown>) => db.invoke!({ method: 'collect', args: params }, signal) as Promise<Reply<Summary>>;
+    expect(await db.invoke!({ method: 'listSnapshots', args: {} }, signal)).toMatchObject({
+        ok: true,
+        data: { debugMode: 'live', sample: false, items: [] },
+    });
+    await expect(db.scan!({ table: original.id, offset: 0, limit: 10 }, signal)).rejects.toThrow();
+    expect(await invoke({ ...args, dataMode: 'sample' })).toEqual({ ok: false, error: 'invalid' });
+    expect(execute).not.toHaveBeenCalled();
+    const first = await invoke(args);
+    expect(first).toMatchObject({ ok: true, data: { count: 10, hasMore: true } });
+    const second = await invoke({ ...args, page: 2 });
+    if (!second.ok) throw Error(second.error);
+    expect(second.data).toMatchObject({ count: 10, hasMore: false, request: { page: 2, limit: 10 } });
+    expect(execute.mock.calls.map(([spec]) => spec.limit)).toEqual([11, 21]);
+    const page = await db.scan!({ table: second.data.id, offset: 0, limit: 50 }, signal);
+    expect(page.rows).toEqual(samples['hackernews-top'].slice(10));
+    expect(await db.invoke!({ method: 'listSnapshots', args: {} }, signal)).toMatchObject({
+        data: { items: expect.arrayContaining([second.data]) },
+    });
+    await db.close();
+});
+
+test('GitHub Trending caps expanded requests, preserves the query and stops at a partial page', async () => {
+    const db = await open({ directory }, signal);
+    const execute = vi
+        .spyOn(cli, 'execute')
+        .mockImplementation(async ({ limit }) => Array.from({ length: Math.min(limit, 25) }, (_, i) => ({ repo: 'repo/' + i })));
+    const args = { operation: 'github-trending-repos', params: { since: 'monthly', language: 'Rust' }, limit: 10 };
+    const collect = (page: number) => db.invoke!({ method: 'collect', args: { ...args, page } }, signal);
+    expect(await collect(3)).toMatchObject({ data: { count: 5, hasMore: false, request: { ...args, page: 3 } } });
+    expect(argv(execute.mock.calls[0][0])).toEqual([
+        'github-trending',
+        'repos',
+        '--since',
+        'monthly',
+        '--language',
+        'Rust',
+        '--limit',
+        '25',
+    ]);
+    for (const page of [0, 4, 1.2, -1]) expect(await collect(page)).toEqual({ ok: false, error: 'invalid' });
+    expect(execute).toHaveBeenCalledTimes(1);
+    await db.close();
+});
+
 test('Work reads immutable or latest matching snapshots without a browser, with bounded cross-session continuation', async () => {
     const store = new Store(directory);
-    const request = defaults('hackernews-top');
+    const request = { ...defaults('hackernews-top'), limit: 20 };
     const sample = samples['hackernews-top'];
     const { id: table } = await store.save(request, sample, signal);
     const execute = vi.spyOn(cli, 'execute').mockRejectedValue(new Error('must not collect'));

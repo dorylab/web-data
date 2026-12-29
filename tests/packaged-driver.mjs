@@ -73,6 +73,16 @@ try {
             const page = await connection.scan({ table: snapshot.data.id, offset: 0, limit: 1 }, signal);
             assert.equal(page.rows[0]?.[column], expected, operation);
         }
+        const trending = { operation: 'github-trending-repos', params: { since: 'daily', language: 'go' }, limit: 10 };
+        const first = await connection.invoke({ method: 'collect', args: trending }, signal);
+        assert.equal(first.data.count, 10);
+        assert.equal(first.data.hasMore, true);
+        const second = await connection.invoke({ method: 'collect', args: { ...trending, page: 2 } }, signal);
+        assert.equal(second.data.count, 1);
+        assert.equal(second.data.hasMore, false);
+        const last = await connection.scan({ table: second.data.id, offset: 0, limit: 10 }, signal);
+        assert.equal(last.rows[0].repo, 'labs/go10');
+        assert.equal(last.rows[0].rank, 11);
         await verifyBrowser(join(root, manifest.driver.entry), connection, signal, installed.driver.browserSites);
     } finally {
         await connection.close();
